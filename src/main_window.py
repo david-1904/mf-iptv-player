@@ -190,8 +190,7 @@ class MainWindow(
                 if self.fullscreen_controls.isVisible():
                     self._position_fullscreen_controls()
                 if self.info_overlay.isVisible() and not self._player_maximized:
-                    h = 165
-                    self.info_overlay.setGeometry(0, obj.height() - h, obj.width(), h)
+                    self._position_info_overlay(obj)
                 if self.stream_info_panel.isVisible():
                     self._position_stream_info_panel()
             if obj is self.main_page and self._pip_mode:

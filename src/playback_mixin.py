@@ -15,7 +15,11 @@ from watch_history_manager import WatchEntry
 from favorites_manager import Favorite
 from i18n import _tr
 from ui_builder import _pi
-from layout_constants import FULLSCREEN_CONTROLS_MIN_HEIGHT, FULLSCREEN_CONTROLS_MAX_HEIGHT_RATIO
+from layout_constants import (
+    FULLSCREEN_CONTROLS_MIN_HEIGHT, FULLSCREEN_CONTROLS_MAX_HEIGHT_RATIO,
+    INFO_OVERLAY_LOGO_MIN, INFO_OVERLAY_LOGO_MAX, INFO_OVERLAY_LOGO_HEIGHT_RATIO,
+    INFO_OVERLAY_TEXT_MIN_HEIGHT,
+)
 
 
 class PlaybackMixin:
@@ -668,13 +672,35 @@ class PlaybackMixin:
         self._fill_info_overlay()
         parent = self.info_overlay.parentWidget()
         if parent:
-            small = parent.height() < 160
-            self.overlay_logo.setVisible(not small)
-            self.info_overlay.layout().setContentsMargins(24, 6 if small else 18, 24, 6 if small else 18)
-            h = min(165, parent.height())
-            self.info_overlay.setGeometry(0, parent.height() - h, parent.width(), h)
+            self._position_info_overlay(parent)
         self.info_overlay.raise_()
         self.info_overlay.show()
+
+    def _scale_overlay_logo(self, player_height: int) -> int:
+        """Setzt die Logogroesse passend zur Player-Hoehe - im kleinen Fenster
+        sonst unverhaeltnismaessig gross. Gibt die Kantenlaenge zurueck."""
+        size = int(player_height * INFO_OVERLAY_LOGO_HEIGHT_RATIO)
+        size = max(INFO_OVERLAY_LOGO_MIN, min(INFO_OVERLAY_LOGO_MAX, size))
+        if self.overlay_logo.width() != size:
+            self.overlay_logo.setFixedSize(size, size)
+            pixmap = getattr(self, '_overlay_logo_pixmap', None)
+            if pixmap is not None:
+                self.overlay_logo.setPixmap(pixmap.scaled(
+                    size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        return size
+
+    def _position_info_overlay(self, parent):
+        """Hover-Overlay im Fenster: Hoehe richtet sich nach dem (skalierten) Logo."""
+        ph = parent.height()
+        small = ph < 160
+        self.overlay_logo.setVisible(not small)
+        logo = self._scale_overlay_logo(ph)
+        pad = 6 if small else 14
+        self.info_overlay.layout().setContentsMargins(24, pad, 24, pad)
+        content = INFO_OVERLAY_TEXT_MIN_HEIGHT if small else max(logo, INFO_OVERLAY_TEXT_MIN_HEIGHT)
+        # oben etwas Luft fuer den Verlauf ins Bild
+        h = min(ph, content + 2 * pad + 16)
+        self.info_overlay.setGeometry(0, ph - h, parent.width(), h)
 
     def _hide_info_overlay(self):
         if self._player_maximized:
@@ -688,6 +714,7 @@ class PlaybackMixin:
         self._fill_info_overlay()
         self.info_overlay.setVisible(self._current_stream_type in ("live", "vod"))
         self.overlay_logo.setVisible(self._current_stream_type == "live")
+        self._scale_overlay_logo(self.fullscreen_controls.parentWidget().height())
         self.info_overlay.layout().setContentsMargins(24, 18, 24, 12)
         self._update_seek_controls_visibility()
         self._update_live_epg_row()
@@ -1109,7 +1136,9 @@ class PlaybackMixin:
                 if pixmap and self._current_stream_icon == url:
                     self.player_channel_logo.setPixmap(pixmap.scaled(22, 22, Qt.KeepAspectRatio, Qt.SmoothTransformation))
                     self.player_channel_logo.show()
-                    self.overlay_logo.setPixmap(pixmap.scaled(120, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                    self._overlay_logo_pixmap = pixmap
+                    size = self.overlay_logo.width()
+                    self.overlay_logo.setPixmap(pixmap.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
                     if self.fullscreen_controls.isVisible():
                         self._position_fullscreen_controls()
         except Exception:
