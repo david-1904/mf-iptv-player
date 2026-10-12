@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from schedule_manager import ScheduledRecording
 from i18n import _tr
+import theme
 
 
 class ScheduleMixin:
@@ -75,27 +76,27 @@ class ScheduleMixin:
         dialog.setWindowTitle(_tr("Aufnahme planen"))
         dialog.setModal(True)
         dialog.setMinimumWidth(380)
-        dialog.setStyleSheet("""
+        dialog.setStyleSheet(theme.qss("""
             QDialog { background: #1a1a2a; color: white; }
-            QLabel { color: #ccc; font-size: 13px; }
+            QLabel { color: @text-1; font-size: 13px; }
             QLabel#lbl_channel { color: white; font-size: 15px; font-weight: bold; }
-            QLabel#lbl_epg { color: #aaa; font-size: 13px; }
-            QLabel#lbl_time { color: #888; font-size: 13px; }
+            QLabel#lbl_epg { color: @text-2; font-size: 13px; }
+            QLabel#lbl_time { color: @text-3; font-size: 13px; }
             QPushButton {
                 padding: 8px 16px; border-radius: 6px;
                 background: #2a2a3a; color: white; border: none; font-size: 13px;
             }
             QPushButton:hover { background: #3a3a4a; }
             QPushButton#btn_confirm {
-                background: #c0392b; color: white; font-weight: bold;
+                background: @danger-strong; color: white; font-weight: bold;
             }
-            QPushButton#btn_confirm:hover { background: #e74c3c; }
+            QPushButton#btn_confirm:hover { background: @danger-hover; }
             QDateTimeEdit {
                 background: #2a2a3a; color: white; border: 1px solid #3a3a4a;
                 border-radius: 4px; padding: 6px 8px; font-size: 13px;
             }
-            QDateTimeEdit:focus { border-color: #0078d4; }
-        """)
+            QDateTimeEdit:focus { border-color: @accent; }
+        """))
 
         layout = QVBoxLayout(dialog)
         layout.setSpacing(12)

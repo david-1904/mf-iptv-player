@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from watch_history_manager import WatchEntry
 from i18n import _tr
+import theme
 
 
 class HistoryMixin:
@@ -81,7 +82,7 @@ class HistoryMixin:
             item.setData(Qt.UserRole, ("scheduled", rec))
             item.setForeground(
                 __import__("PySide6.QtGui", fromlist=["QColor"]).QColor(
-                    "#e8691a" if rec.status == "recording" else "#6fcf97"
+                    theme.LIVE if rec.status == "recording" else theme.SUCCESS_TEXT
                 )
             )
             self.channel_list.addItem(item)

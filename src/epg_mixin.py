@@ -15,6 +15,7 @@ from ui_builder import _pi, _pi_colored
 from xtream_api import LiveStream, EpgEntry, dedupe_epg
 from favorites_manager import Favorite
 from i18n import _tr
+import theme
 
 _FUTURE_WINDOW = 2 * 86400          # wie weit das Programm nach vorne reicht
 _MAX_PAST_DAYS = 2                   # mehr Zeilen machen den Aufbau spuerbar traege
@@ -338,7 +339,7 @@ class EpgMixin:
         self._detail_epg_full = False
         self._clear_detail_programme()
         loading = QLabel(_tr("Lade Programm…"))
-        loading.setStyleSheet("color: #8a8aa0; font-size: 13px; padding: 12px 0;")
+        loading.setStyleSheet(theme.qss("color: @text-3; font-size: 13px; padding: 12px 0;"))
         self.detail_programme_layout.addWidget(loading)
 
         # EPG-Panel-Zeile verstecken, Senderliste bleibt immer sichtbar
@@ -449,7 +450,7 @@ class EpgMixin:
         self._clear_detail_programme()
         if not entries:
             empty = QLabel(_tr("Keine Programmdaten verfügbar"))
-            empty.setStyleSheet("color: #8a8aa0; font-size: 13px; padding: 12px 0;")
+            empty.setStyleSheet(theme.qss("color: @text-3; font-size: 13px; padding: 12px 0;"))
             self.detail_programme_layout.addWidget(empty)
             return
 
@@ -492,8 +493,8 @@ class EpgMixin:
     def _make_day_header(self, ts: float) -> QWidget:
         lbl = QLabel(_day_label(ts).upper())
         lbl.setStyleSheet(
-            "color: #a6a6b8; font-size: 11px; font-weight: bold; letter-spacing: 1px;"
-            "padding: 14px 0 6px 0; border-bottom: 1px solid rgba(255,255,255,8);"
+            theme.qss("color: @text-2; font-size: 11px; font-weight: bold; letter-spacing: 1px;"
+            "padding: 14px 0 6px 0; border-bottom: 1px solid rgba(255,255,255,8);")
         )
         return lbl
 
@@ -506,8 +507,8 @@ class EpgMixin:
         # Farbregel wie in der Senderliste: orange Flaeche = wird abgespielt.
         # Laeuft eine Catchup-Sendung, behaelt die Live-Sendung nur Uhrzeit/Fortschritt.
         highlighted = is_playing or (is_current and not catchup_active)
-        accent = "#e8691a" if highlighted else "transparent"
-        bg = "rgba(232,105,26,18)" if highlighted else "transparent"
+        accent = theme.LIVE if highlighted else "transparent"
+        bg = theme.qss("@live/18") if highlighted else "transparent"
         row.setStyleSheet(f"""
             #progRow {{ background: {bg}; border-left: 3px solid {accent};
                         border-bottom: 1px solid rgba(255,255,255,5); }}
@@ -521,7 +522,7 @@ class EpgMixin:
         line = QHBoxLayout()
         line.setSpacing(10)
         time_lbl = QLabel(datetime.fromtimestamp(entry.start_timestamp).strftime("%H:%M"))
-        time_color = "#e8691a" if is_current else "#8a8aa0" if is_past else "#a6a6b8"
+        time_color = theme.LIVE if is_current else theme.TEXT_3 if is_past else theme.TEXT_2
         time_lbl.setStyleSheet(f"color: {time_color}; font-size: 13px; font-weight: 600;")
         time_lbl.setFixedWidth(42)
         time_lbl.setAlignment(Qt.AlignLeft | Qt.AlignTop)
@@ -529,7 +530,7 @@ class EpgMixin:
 
         title_col = QVBoxLayout()
         title_col.setSpacing(4)
-        title_color = "white" if (is_current or is_playing) else "#8a8aa0" if is_past else "#ddd"
+        title_color = "white" if (is_current or is_playing) else theme.TEXT_3 if is_past else theme.TEXT_1
         weight = "600" if (is_current or is_playing) else "normal"
         title = QLabel(entry.title)
         title.setWordWrap(True)
@@ -537,7 +538,7 @@ class EpgMixin:
         title_col.addWidget(title)
         if is_playing:
             tag = QLabel("\u25B6 " + _tr("Läuft gerade"))
-            tag.setStyleSheet("color: #e8691a; font-size: 11px; font-weight: 600;")
+            tag.setStyleSheet(theme.qss("color: @live; font-size: 11px; font-weight: 600;"))
             title_col.addWidget(tag)
         if is_current:
             dur = entry.stop_timestamp - entry.start_timestamp
@@ -546,15 +547,15 @@ class EpgMixin:
             bar.setTextVisible(False)
             bar.setRange(0, 1000)
             bar.setValue(int((now - entry.start_timestamp) / dur * 1000) if dur > 0 else 0)
-            bar.setStyleSheet("""
+            bar.setStyleSheet(theme.qss("""
                 QProgressBar { background: rgba(255,255,255,20); border: none; border-radius: 1px; }
-                QProgressBar::chunk { background: #e8691a; border-radius: 1px; }
-            """)
+                QProgressBar::chunk { background: @live; border-radius: 1px; }
+            """))
             title_col.addWidget(bar)
             left = max(0, int((entry.stop_timestamp - now) // 60))
             rest = QLabel(_tr("bis {} · noch {} Min.").format(
                 datetime.fromtimestamp(entry.stop_timestamp).strftime("%H:%M"), left))
-            rest.setStyleSheet("color: #a6a6b8; font-size: 11px;")
+            rest.setStyleSheet(theme.qss("color: @text-2; font-size: 11px;"))
             title_col.addWidget(rest)
         line.addLayout(title_col, stretch=1)
 
@@ -576,10 +577,10 @@ class EpgMixin:
         if not is_past:
             rec = QPushButton()
             actions.append(rec)
-            rec.setIcon(_pi_colored("record.svg", 13, "#e5484d"))
+            rec.setIcon(_pi_colored("record.svg", 13, theme.DANGER))
             rec.setIconSize(QSize(13, 13))
             rec.setFixedSize(28, 28)
-            rec.setStyleSheet(btn_ss.replace("rgba(255,255,255,30)", "rgba(229,72,77,60)"))
+            rec.setStyleSheet(btn_ss.replace("rgba(255,255,255,30)", theme.qss("@danger/60")))
             rec.setToolTip(_tr("Aufnahme planen"))
             rec.clicked.connect(lambda _=False, e=entry: self._schedule_from_epg(e))
             line.addWidget(rec, alignment=Qt.AlignTop)
@@ -591,7 +592,7 @@ class EpgMixin:
         if desc:
             desc_lbl = QLabel(desc)
             desc_lbl.setWordWrap(True)
-            desc_lbl.setStyleSheet("color: #a6a6b8; font-size: 13px; padding-left: 52px;")
+            desc_lbl.setStyleSheet(theme.qss("color: @text-2; font-size: 13px; padding-left: 52px;"))
             desc_lbl.setVisible(is_current)
             outer.addWidget(desc_lbl)
             row.setCursor(Qt.PointingHandCursor)

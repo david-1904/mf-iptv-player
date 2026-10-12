@@ -13,6 +13,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QSize, QTimer
 from PySide6.QtWidgets import QLabel, QPushButton, QWidget, QHBoxLayout, QVBoxLayout, QSizePolicy
 from i18n import _tr
+import theme
 
 _EPG_CACHE_TTL = 24 * 3600  # 24 Stunden
 
@@ -87,7 +88,7 @@ class EpgSearchMixin:
         lbl = QLabel(msg)
         lbl.setAlignment(Qt.AlignCenter)
         lbl.setWordWrap(True)
-        lbl.setStyleSheet("color: #8a8aa0; font-size: 13px; padding: 20px 8px;")
+        lbl.setStyleSheet(theme.qss("color: @text-3; font-size: 13px; padding: 20px 8px;"))
         lay.addWidget(lbl)
         lay.addStretch()
 
@@ -448,7 +449,7 @@ class EpgSearchMixin:
         else:
             lbl = QLabel(_tr("Keine Treffer"))
             lbl.setAlignment(Qt.AlignCenter)
-            lbl.setStyleSheet("color: #8a8aa0; font-size: 13px; padding: 40px;")
+            lbl.setStyleSheet(theme.qss("color: @text-3; font-size: 13px; padding: 40px;"))
             lay.addWidget(lbl)
 
         lay.addStretch()
@@ -488,8 +489,8 @@ class EpgSearchMixin:
         if status == "now":
             badge.setText(_tr("JETZT"))
             badge.setStyleSheet(
-                "background: #27ae60; color: #fff; font-size: 9px; font-weight: bold; "
-                "border-radius: 3px; padding: 2px 4px;"
+                theme.qss("background: @success; color: #fff; font-size: 9px; font-weight: bold; "
+                "border-radius: 3px; padding: 2px 4px;")
             )
         else:
             start_dt = datetime.fromtimestamp(entry.start_timestamp)
@@ -500,7 +501,7 @@ class EpgSearchMixin:
                 t = start_dt.strftime("%a\n%H:%M")
             badge.setText(t)
             badge.setAlignment(Qt.AlignCenter)
-            badge.setStyleSheet("color: #0078d4; font-size: 11px; font-weight: bold;")
+            badge.setStyleSheet(theme.qss("color: @accent; font-size: 11px; font-weight: bold;"))
         lay.addWidget(badge, alignment=Qt.AlignVCenter)
 
         # Text (Titel + Sender · Zeit) — in QWidget damit stretch korrekt begrenzt
@@ -511,14 +512,14 @@ class EpgSearchMixin:
         text_col.setSpacing(2)
 
         title_lbl = QLabel(entry.title)
-        title_lbl.setStyleSheet("color: #ddd; font-size: 13px;")
+        title_lbl.setStyleSheet(theme.qss("color: @text-1; font-size: 13px;"))
         title_lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         text_col.addWidget(title_lbl)
 
         s = datetime.fromtimestamp(entry.start_timestamp).strftime("%H:%M")
         e = datetime.fromtimestamp(entry.stop_timestamp).strftime("%H:%M")
         meta_lbl = QLabel(f"{stream.name}  ·  {s}–{e}")
-        meta_lbl.setStyleSheet("color: #8a8aa0; font-size: 11px;")
+        meta_lbl.setStyleSheet(theme.qss("color: @text-3; font-size: 11px;"))
         meta_lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         text_col.addWidget(meta_lbl)
 
@@ -538,10 +539,10 @@ class EpgSearchMixin:
         # Aktion: Jetzt=Abspielen, Bald=Aufnahme planen
         btn = QPushButton()
         btn.setFixedSize(28, 28)
-        btn.setStyleSheet("""
+        btn.setStyleSheet(theme.qss("""
             QPushButton { background: transparent; border: 1px solid #2a2a3a; border-radius: 5px; }
-            QPushButton:hover { background: #0078d4; border-color: #0078d4; }
-        """)
+            QPushButton:hover { background: @accent; border-color: @accent; }
+        """))
         if status == "now":
             btn.setIcon(_pi("play.svg", 13))
             btn.setIconSize(QSize(13, 13))

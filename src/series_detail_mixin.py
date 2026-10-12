@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from xtream_api import Series
 from vod_detail_mixin import _clean_title, _rounded_pixmap
 from i18n import _tr
+import theme
 
 _EPISODE_PREFIX = re.compile(r"^.*?\bS\d+\s*E\d+\s*[-–:]?\s*", re.IGNORECASE)
 
@@ -200,13 +201,13 @@ class SeriesDetailMixin:
             badge.setFixedSize(36, 22)
             badge.setAlignment(Qt.AlignCenter)
             if is_watched:
-                badge.setStyleSheet("""
+                badge.setStyleSheet(theme.qss("""
                     background-color: #0d2d0d;
-                    color: #5cb85c;
+                    color: @success;
                     border-radius: 4px;
                     font-size: 13px;
                     font-weight: bold;
-                """)
+                """))
             else:
                 badge.setStyleSheet("""
                     background-color: #0a1e33;
@@ -222,7 +223,7 @@ class SeriesDetailMixin:
             text_col.setSpacing(2)
             text_col.setContentsMargins(0, 0, 0, 0)
 
-            title_color = "#666" if is_watched else "#ccc"
+            title_color = "#666" if is_watched else theme.TEXT_1
             title_lbl = QLabel(_episode_display_title(ep.title))
             title_lbl.setStyleSheet(f"color: {title_color}; font-size: 13px; background: transparent;")
             title_lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -230,7 +231,7 @@ class SeriesDetailMixin:
 
             if has_duration:
                 dur_lbl = QLabel(_format_episode_duration(ep.duration))
-                dur_lbl.setStyleSheet("color: #8a8aa0; font-size: 11px; background: transparent;")
+                dur_lbl.setStyleSheet(theme.qss("color: @text-3; font-size: 11px; background: transparent;"))
                 text_col.addWidget(dur_lbl)
 
             card_layout.addLayout(text_col, stretch=1)

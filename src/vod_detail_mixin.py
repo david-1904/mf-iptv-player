@@ -11,6 +11,7 @@ from PySide6.QtGui import QPixmap, QPainter, QPainterPath
 
 from xtream_api import VodStream
 from i18n import _tr
+import theme
 
 # Qualitaets-Praefixe die Anbieter vor Filmtitel setzen ("4K-TOP - Titel").
 # Bewusst konservativ: nur bekannte Aufloesungs-Tags direkt am Anfang,
@@ -97,17 +98,17 @@ class VodDetailMixin:
     def _add_genre_tag(self, genre: str):
         """Fuegt ein Genre-Tag als Chip hinzu"""
         chip = QLabel(f"  {genre.strip()}  ")
-        chip.setStyleSheet("""
+        chip.setStyleSheet(theme.qss("""
             background-color: #1a1a2a;
             color: #4da3e8;
             font-size: 13px;
             padding: 6px 14px;
             border-radius: 14px;
-            border: 1px solid #0078d4;
-        """)
+            border: 1px solid @accent;
+        """))
         self.vod_genre_layout.insertWidget(self.vod_genre_layout.count() - 1, chip)
 
-    def _add_rating_badge(self, source: str, score: str, color: str = "#f0c040"):
+    def _add_rating_badge(self, source: str, score: str, color: str = theme.GOLD):
         """Fuegt ein Rating-Badge hinzu"""
         badge = QLabel(f"  {source}  {score}  ")
         badge.setStyleSheet(f"""
@@ -159,7 +160,7 @@ class VodDetailMixin:
         lay.addWidget(circle)
         # Name
         name = QLabel(actor)
-        name.setStyleSheet("color: #ccc; font-size: 14px; background: transparent; border: none;")
+        name.setStyleSheet(theme.qss("color: @text-1; font-size: 14px; background: transparent; border: none;"))
         lay.addWidget(name)
         self.vod_cast_flow_layout.addWidget(chip)
 
@@ -195,11 +196,11 @@ class VodDetailMixin:
                     score = float(rating)
                     # Farbe je nach Score
                     if score >= 7:
-                        color = "#4caf50"
+                        color = theme.SUCCESS
                     elif score >= 5:
-                        color = "#f0c040"
+                        color = theme.GOLD
                     else:
-                        color = "#f44336"
+                        color = theme.DANGER
                     self._add_rating_badge("\u2605 " + _tr("Bewertung"), f"{score:.1f}".replace(".", ","), color)
                 except ValueError:
                     self._add_rating_badge("\u2605 " + _tr("Bewertung"), str(rating).replace(".", ","))
@@ -208,7 +209,7 @@ class VodDetailMixin:
             if rating_5 and str(rating_5) not in ("0", "0.0", ""):
                 try:
                     s5 = float(rating_5)
-                    self._add_rating_badge("\u2605 /5", f"{s5:.1f}", "#f0c040")
+                    self._add_rating_badge("\u2605 /5", f"{s5:.1f}", theme.GOLD)
                 except ValueError:
                     pass
 
@@ -238,7 +239,7 @@ class VodDetailMixin:
             if cast:
                 actors = [a.strip() for a in cast.split(",") if a.strip()]
                 self._clear_cast_chips()
-                colors = ["#0078d4", "#6a5acd", "#2e8b57", "#cd5c5c", "#b8860b",
+                colors = [theme.ACCENT, "#6a5acd", "#2e8b57", "#cd5c5c", "#b8860b",
                           "#4682b4", "#8b668b", "#3cb371", "#cd853f", "#5f9ea0"]
                 for i, actor in enumerate(actors):
                     self._add_cast_chip(actor, colors[i % len(colors)])
@@ -294,11 +295,11 @@ class VodDetailMixin:
                     vote_count = data.get("vote_count", 0)
                     if vote and vote_count > 0:
                         if vote >= 7:
-                            color = "#4caf50"
+                            color = theme.SUCCESS
                         elif vote >= 5:
-                            color = "#f0c040"
+                            color = theme.GOLD
                         else:
-                            color = "#f44336"
+                            color = theme.DANGER
                         self._add_rating_badge("TMDB", f"{vote:.1f}", color)
 
                     # Plot updaten falls leer

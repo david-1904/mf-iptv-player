@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, QSize, QRect, QRectF
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QIcon
 
 from xtream_api import LiveStream
+import theme
 
 CHANNEL_ROW_HEIGHT = 58
 LOGO_SIZE = 40
@@ -119,9 +120,9 @@ class ChannelRowDelegate(QStyledItemDelegate):
         elif hovered:
             painter.fillRect(r, QColor(255, 255, 255, 8))
         if playing:
-            painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), QColor("#e8691a"))
+            painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), QColor(theme.LIVE))
         elif selected:
-            painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), QColor("#0078d4"))
+            painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), QColor(theme.ACCENT))
         painter.fillRect(QRect(r.left(), r.bottom(), r.width(), 1), QColor(255, 255, 255, 6))
 
         # Logo
@@ -139,7 +140,7 @@ class ChannelRowDelegate(QStyledItemDelegate):
             f.setPixelSize(13)
             f.setWeight(QFont.DemiBold)
             painter.setFont(f)
-            painter.setPen(QColor("#8a8aa0"))
+            painter.setPen(QColor(theme.TEXT_3))
             painter.drawText(logo_rect, Qt.AlignCenter, initials)
 
         # Catchup-Symbol nur bei Hover/Auswahl
@@ -179,17 +180,17 @@ class ChannelRowDelegate(QStyledItemDelegate):
         x = text_left
         painter.setFont(name_font)
         if star:
-            painter.setPen(QColor("#f0c040"))
+            painter.setPen(QColor(theme.GOLD))
             painter.drawText(QRect(x, top, text_w, name_fm.height()), Qt.AlignLeft | Qt.AlignVCenter, "★")
             x += name_fm.horizontalAdvance("★ ")
-        painter.setPen(QColor("#ffffff") if (selected or playing or hovered) else QColor("#e6e6ee"))
+        painter.setPen(QColor("#ffffff") if (selected or playing or hovered) else QColor(theme.TEXT_1))
         painter.drawText(QRect(x, top, text_right - x, name_fm.height()), Qt.AlignLeft | Qt.AlignVCenter,
                          name_fm.elidedText(text, Qt.ElideRight, text_right - x))
 
         if entry:
             y = top + name_fm.height() + 2
             painter.setFont(sub_font)
-            painter.setPen(QColor("#a6a6b8"))
+            painter.setPen(QColor(theme.TEXT_2))
             painter.drawText(QRect(text_left, y, text_w, sub_fm.height()), Qt.AlignLeft | Qt.AlignVCenter,
                              sub_fm.elidedText(entry.title, Qt.ElideRight, text_w))
             # Fortschritt der laufenden Sendung: neutral, orange nur beim
@@ -202,7 +203,7 @@ class ChannelRowDelegate(QStyledItemDelegate):
                 painter.setPen(Qt.NoPen)
                 painter.setBrush(QColor(255, 255, 255, 20))
                 painter.drawRoundedRect(QRectF(text_left, bar_y, bar_w, 3), 1.5, 1.5)
-                painter.setBrush(QColor("#e8691a") if playing else QColor(255, 255, 255, 97))
+                painter.setBrush(QColor(theme.LIVE) if playing else QColor(255, 255, 255, 97))
                 painter.drawRoundedRect(QRectF(text_left, bar_y, bar_w * frac, 3), 1.5, 1.5)
 
         painter.restore()

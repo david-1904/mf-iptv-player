@@ -12,6 +12,7 @@ from m3u_provider import M3uProvider
 from account_manager import AccountEntry
 from xmltv_epg import XmltvEpg
 from i18n import _tr
+import theme
 
 
 class AccountMixin:
@@ -192,7 +193,7 @@ class AccountMixin:
         account_name = getattr(self.api.creds, "name", "") or self.api.creds.username
         trial_hint = _tr("  (Test-Account)") if is_trial else ""
 
-        color = "#6fcf97" if status.lower() == "active" else "#f44336"
+        color = theme.SUCCESS_TEXT if status.lower() == "active" else theme.DANGER
         text = (
             f"<b>{account_name}</b>{trial_hint}<br>"
             f"{_tr('Status:')} <span style='color:{color}'>{status}</span><br>"

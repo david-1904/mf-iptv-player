@@ -25,6 +25,7 @@ from layout_constants import (
     CATEGORY_PANEL_DOCK_HYSTERESIS,
 )
 from channel_row_delegate import CHANNEL_ROW_CHROME_WIDTH, LOGO_SIZE, channel_name_font
+import theme
 
 
 class CategoriesMixin:
@@ -486,19 +487,19 @@ class CategoriesMixin:
         layout.setSpacing(12)
 
         label = QLabel(_tr("Aktivierte Kategorien werden in der Liste angezeigt."))
-        label.setStyleSheet("color: #999; font-size: 12px;")
+        label.setStyleSheet(theme.qss("color: @text-2; font-size: 12px;"))
         layout.addWidget(label)
 
         toggle_all_btn = QPushButton()
-        toggle_all_btn.setStyleSheet("""
+        toggle_all_btn.setStyleSheet(theme.qss("""
             QPushButton {
                 background-color: rgba(255,255,255,8);
                 border: 1px solid rgba(255,255,255,12);
-                color: #ccc;
+                color: @text-1;
                 padding: 6px 12px;
             }
             QPushButton:hover { background-color: rgba(255,255,255,14); }
-        """)
+        """))
         layout.addWidget(toggle_all_btn, alignment=Qt.AlignLeft)
 
         scroll = QScrollArea()
@@ -536,14 +537,14 @@ class CategoriesMixin:
         btn_layout = QHBoxLayout()
         apply_btn = QPushButton(_tr("Übernehmen"))
         cancel_btn = QPushButton(_tr("Abbrechen"))
-        cancel_btn.setStyleSheet("""
+        cancel_btn.setStyleSheet(theme.qss("""
             QPushButton {
                 background-color: rgba(255,255,255,8);
                 border: 1px solid rgba(255,255,255,12);
-                color: #ccc;
+                color: @text-1;
             }
             QPushButton:hover { background-color: rgba(255,255,255,14); }
-        """)
+        """))
         btn_layout.addWidget(apply_btn)
         btn_layout.addWidget(cancel_btn)
         layout.addLayout(btn_layout)

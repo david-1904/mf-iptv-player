@@ -13,6 +13,7 @@ import asyncio
 
 from app_settings import AppSettings
 from main_window import MainWindow
+import theme
 
 
 class _HandCursorFilter(QObject):
@@ -58,7 +59,7 @@ def setup_dark_theme(app: QApplication):
 
     app.setPalette(palette)
 
-    app.setStyleSheet("""
+    app.setStyleSheet(theme.qss("""
         QMainWindow {
             background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                 stop:0 #07071a, stop:0.5 #0b0b1f, stop:1 #0d081e);
@@ -73,14 +74,14 @@ def setup_dark_theme(app: QApplication):
             border: none;
             padding: 6px 12px;
             border-radius: 6px;
-            color: #ccc;
+            color: @text-1;
         }
         QToolBar QToolButton:hover {
             background-color: rgba(255, 255, 255, 8);
         }
         QStatusBar {
             background-color: rgba(7, 7, 18, 230);
-            color: #777;
+            color: @text-3;
             border-top: 1px solid rgba(255, 255, 255, 5);
         }
         QLineEdit {
@@ -92,22 +93,22 @@ def setup_dark_theme(app: QApplication):
             margin: 4px 0;
         }
         QLineEdit:focus {
-            border-color: rgba(0, 120, 212, 200);
-            background-color: rgba(0, 120, 212, 8);
+            border-color: @accent/200;
+            background-color: @accent/8;
         }
         QPushButton {
             padding: 8px 16px;
             border: 1px solid rgba(255, 255, 255, 10);
             border-radius: 8px;
-            background-color: #0078d4;
+            background-color: @accent;
             color: white;
         }
         QPushButton:hover {
-            background-color: #1a8ae8;
+            background-color: @accent-hover;
             border-color: rgba(255, 255, 255, 18);
         }
         QPushButton:pressed {
-            background-color: #006cc1;
+            background-color: @accent-pressed;
         }
         QPushButton:disabled {
             background-color: rgba(255, 255, 255, 5);
@@ -122,7 +123,7 @@ def setup_dark_theme(app: QApplication):
             color: white;
         }
         QComboBox:hover {
-            border-color: rgba(0, 120, 212, 160);
+            border-color: @accent/160;
         }
         QComboBox::drop-down {
             border: none;
@@ -137,7 +138,7 @@ def setup_dark_theme(app: QApplication):
         QComboBox QAbstractItemView {
             background-color: #10101e;
             color: white;
-            selection-background-color: rgba(0, 120, 212, 180);
+            selection-background-color: @accent/180;
             border: 1px solid rgba(255, 255, 255, 10);
             border-radius: 8px;
             outline: none;
@@ -163,7 +164,7 @@ def setup_dark_theme(app: QApplication):
         }
         QToolTip {
             background-color: rgba(14, 14, 28, 245);
-            color: #ddd;
+            color: @text-1;
             border: 1px solid rgba(255, 255, 255, 14);
             border-radius: 8px;
             padding: 6px 10px;
@@ -175,7 +176,7 @@ def setup_dark_theme(app: QApplication):
         QMessageBox QLabel {
             color: white;
         }
-    """.replace("ARROW_DOWN_PATH", _arrow_down))
+    """).replace("ARROW_DOWN_PATH", _arrow_down))
 
 
 def main():

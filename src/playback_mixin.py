@@ -20,6 +20,7 @@ from layout_constants import (
     INFO_OVERLAY_LOGO_MIN, INFO_OVERLAY_LOGO_MAX, INFO_OVERLAY_LOGO_HEIGHT_RATIO,
     INFO_OVERLAY_TEXT_MIN_HEIGHT,
 )
+import theme
 
 
 class PlaybackMixin:
@@ -394,21 +395,21 @@ class PlaybackMixin:
     def _update_go_live_style(self):
         """Aktualisiert den LIVE-Button Stil (gruen = live, rot = timeshift)"""
         if self._timeshift_active:
-            self.btn_go_live.setStyleSheet("""
+            self.btn_go_live.setStyleSheet(theme.qss("""
                 QPushButton {
-                    background: rgba(255, 68, 68, 30); color: #ff4444; border: 1px solid #ff4444;
+                    background: @danger/30; color: @danger; border: 1px solid @danger;
                     padding: 2px 12px; border-radius: 6px; font-size: 11px; font-weight: bold;
                 }
-                QPushButton:hover { background: rgba(255, 68, 68, 60); }
-            """)
+                QPushButton:hover { background: @danger/60; }
+            """))
         else:
-            self.btn_go_live.setStyleSheet("""
+            self.btn_go_live.setStyleSheet(theme.qss("""
                 QPushButton {
-                    background: transparent; color: #00cc66; border: 1px solid #00cc66;
+                    background: transparent; color: @success; border: 1px solid @success;
                     padding: 2px 12px; border-radius: 6px; font-size: 11px; font-weight: bold;
                 }
-                QPushButton:hover { background: rgba(0, 204, 102, 40); }
-            """)
+                QPushButton:hover { background: @success/40; }
+            """))
 
     def _skip_seconds(self, seconds: int):
         """Spult vor/zurueck - startet Timeshift bei Live-Catchup-Sendern"""

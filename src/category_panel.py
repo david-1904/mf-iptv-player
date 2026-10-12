@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 
 from i18n import _tr
 from layout_constants import HEADER_BAND_HEIGHT, HEADER_BAND_QSS
+import theme
 
 _ROLE_INDEX = Qt.UserRole        # Index in der Kategorie-Liste des Mixins
 _ROLE_CAT_ID = Qt.UserRole + 1
@@ -44,7 +45,7 @@ class _CategoryDelegate(QStyledItemDelegate):
 
         if selected:
             painter.fillRect(r, QColor(0, 120, 212, 34))
-            painter.fillRect(QRect(r.left(), r.top() + 6, 3, r.height() - 12), QColor("#0078d4"))
+            painter.fillRect(QRect(r.left(), r.top() + 6, 3, r.height() - 12), QColor(theme.ACCENT))
         elif hovered:
             painter.fillRect(r, QColor(255, 255, 255, 8))
 
@@ -70,7 +71,7 @@ class _CategoryDelegate(QStyledItemDelegate):
 
         if count_text:
             painter.setFont(cf)
-            painter.setPen(QColor("#a6a6b8") if selected else QColor("#8a8aa0"))
+            painter.setPen(QColor(theme.TEXT_2) if selected else QColor(theme.TEXT_3))
             painter.drawText(QRect(right - count_w, r.top(), count_w, r.height()),
                              Qt.AlignVCenter | Qt.AlignRight, count_text)
         painter.restore()
@@ -105,8 +106,8 @@ class CategoryPanel(QFrame):
         head.setContentsMargins(16, 0, 6, 0)
         head.setSpacing(4)
         title = QLabel(_tr("Kategorien").upper())
-        title.setStyleSheet("color: #8a8aa0; font-size: 11px; font-weight: 600; "
-                            "letter-spacing: 1px; background: transparent; border: none;")
+        title.setStyleSheet(theme.qss("color: @text-3; font-size: 11px; font-weight: 600; "
+                            "letter-spacing: 1px; background: transparent; border: none;"))
         head.addWidget(title)
         head.addStretch()
         lay.addWidget(head_w)
@@ -116,17 +117,17 @@ class CategoryPanel(QFrame):
         self.search.setPlaceholderText(_tr("Kategorie suchen…"))
         self.search.addAction(_svg_icon("search.svg", 14), QLineEdit.LeadingPosition)
         self.search.setClearButtonEnabled(True)
-        self.search.setStyleSheet("""
+        self.search.setStyleSheet(theme.qss("""
             QLineEdit {
                 padding: 6px 6px;
                 background: rgba(255, 255, 255, 8);
                 border: 1px solid rgba(255, 255, 255, 10);
                 border-radius: 8px;
-                color: #ededf2;
+                color: @text-1;
                 font-size: 13px;
             }
-            QLineEdit:focus { border-color: #0078d4; }
-        """)
+            QLineEdit:focus { border-color: @accent; }
+        """))
         self.search.textChanged.connect(self._apply_filter)
         self.search.returnPressed.connect(self._choose_first_visible)
         self.search.installEventFilter(self)
@@ -164,22 +165,22 @@ class CategoryPanel(QFrame):
 
         self._empty_label = QLabel(_tr("Keine Treffer"))
         self._empty_label.setAlignment(Qt.AlignCenter)
-        self._empty_label.setStyleSheet("color: #8a8aa0; font-size: 12px; padding: 16px; "
-                                        "background: transparent; border: none;")
+        self._empty_label.setStyleSheet(theme.qss("color: @text-3; font-size: 12px; padding: 16px; "
+                                        "background: transparent; border: none;"))
         self._empty_label.hide()
         lay.addWidget(self._empty_label)
 
         # Fusszeile
         manage = QPushButton(_tr("Kategorien verwalten"))
         manage.setCursor(Qt.PointingHandCursor)
-        manage.setStyleSheet("""
+        manage.setStyleSheet(theme.qss("""
             QPushButton {
                 text-align: left; padding: 10px 16px; margin: 0;
                 border: none; border-top: 1px solid rgba(255, 255, 255, 8); border-radius: 0;
-                background: transparent; color: #8a8aa0; font-size: 12px;
+                background: transparent; color: @text-3; font-size: 12px;
             }
-            QPushButton:hover { background: rgba(255, 255, 255, 6); color: #ededf2; }
-        """)
+            QPushButton:hover { background: rgba(255, 255, 255, 6); color: @text-1; }
+        """))
         manage.clicked.connect(self.manage_requested)
         lay.addWidget(manage)
 

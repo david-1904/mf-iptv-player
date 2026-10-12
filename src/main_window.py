@@ -45,6 +45,7 @@ from layout_constants import (
     LIVE_CHANNEL_AREA_DEFAULT_WIDTH, LIVE_CHANNEL_AREA_MIN_WIDTH, LIVE_CHANNEL_AREA_MAX_WIDTH,
     LIVE_CHANNEL_AREA_WIDTH_RATIO, LIVE_CHANNEL_AREA_RATIO_MAX_WIDTH,
 )
+import theme
 
 class MainWindow(
     UiBuilderMixin,
@@ -393,13 +394,13 @@ class MainWindow(
         layout.addWidget(progress)
 
         status_label = QLabel("")
-        status_label.setStyleSheet("color: #999;")
+        status_label.setStyleSheet(theme.qss("color: @text-2;"))
         layout.addWidget(status_label)
 
         update_btn = QPushButton(_tr("\u2B07  Jetzt aktualisieren"))
-        update_btn.setStyleSheet("""
+        update_btn.setStyleSheet(theme.qss("""
             QPushButton {
-                background-color: #27ae60;
+                background-color: @success;
                 color: #fff;
                 border: none;
                 border-radius: 6px;
@@ -407,9 +408,9 @@ class MainWindow(
                 font-size: 14px;
                 font-weight: bold;
             }
-            QPushButton:hover { background-color: #2ecc71; }
+            QPushButton:hover { background-color: @success-hover; }
             QPushButton:disabled { background-color: #1a3a2a; color: #555; }
-        """)
+        """))
         layout.addWidget(update_btn)
 
         def on_update():
@@ -438,14 +439,14 @@ class MainWindow(
             if msg == "RESTART":
                 # Windows: Updater-Script läuft, App jetzt beenden
                 status_label.setText(_tr("Update heruntergeladen \u2013 App wird neu gestartet\u2026"))
-                status_label.setStyleSheet("color: #4caf50; font-weight: bold;")
+                status_label.setStyleSheet(theme.qss("color: @success; font-weight: bold;"))
                 QTimer.singleShot(1500, QApplication.instance().quit)
             else:
                 # Linux: git pull, manueller Neustart nötig
                 status_label.setText(_tr("Update erfolgreich! Bitte App neu starten."))
-                status_label.setStyleSheet("color: #4caf50; font-weight: bold;")
+                status_label.setStyleSheet(theme.qss("color: @success; font-weight: bold;"))
                 update_btn.setText(_tr("\u2714  Bitte App neu starten"))
         else:
             status_label.setText(_tr("Fehler: {}").format(msg))
-            status_label.setStyleSheet("color: #f44336;")
+            status_label.setStyleSheet(theme.qss("color: @danger;"))
             update_btn.setEnabled(True)

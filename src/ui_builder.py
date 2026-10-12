@@ -26,6 +26,7 @@ from layout_constants import (
     CATEGORY_PANEL_WIDTH, HEADER_BAND_HEIGHT, HEADER_BAND_QSS,
     SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH,
 )
+import theme
 
 _ICONS_DIR = os.path.join(os.path.dirname(__file__), "assets", "icons")
 
@@ -47,7 +48,7 @@ def _svg_icon(name: str, size: int = 17, bright: bool = False,
         return QIcon()
 
     off_color   = "#c0c0c8" if bright else "#707080"
-    hover_color = "#ffffff" if bright else "#aaaabb"
+    hover_color = "#ffffff" if bright else theme.TEXT_2
 
     def _render(color: str) -> QPixmap:
         colored = svg_data.replace("currentColor", color)
@@ -127,8 +128,8 @@ def _catchup_icon() -> QPixmap:
 _QUALITY_HEX = {
     "4K":  ("#d4a017", "#ffffff"),
     "FHD": ("#6a3fa0", "#ffffff"),
-    "HD":  ("#0078d4", "#ffffff"),
-    "SD":  ("#444444", "#aaaaaa"),
+    "HD":  (theme.ACCENT, "#ffffff"),
+    "SD":  ("#444444", theme.TEXT_2),
 }
 
 class _TransientStatusBar(QStatusBar):
@@ -199,7 +200,7 @@ class UiBuilderMixin:
     def _create_sidebar(self) -> QWidget:
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setStyleSheet("""
+        sidebar.setStyleSheet(theme.qss("""
             #sidebar {
                 background-color: rgba(8, 8, 20, 210);
                 border-right: 1px solid rgba(255, 255, 255, 7);
@@ -211,15 +212,15 @@ class UiBuilderMixin:
                 border: none;
                 border-radius: 8px;
                 background: transparent;
-                color: #888;
+                color: @text-3;
                 font-size: 14px;
                 font-family: "Fira Sans";
                 font-weight: 500;
             }
             QPushButton:checked {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 rgba(0, 120, 212, 55), stop:1 rgba(80, 40, 200, 28));
-                border-left: 3px solid #0078d4;
+                    stop:0 @accent/55, stop:1 rgba(80, 40, 200, 28));
+                border-left: 3px solid @accent;
                 border-radius: 8px;
                 padding-left: 13px;
                 color: white;
@@ -242,15 +243,15 @@ class UiBuilderMixin:
                 color: white;
                 font-size: 12px;
             }
-            QComboBox:hover { border-color: rgba(0, 120, 212, 150); }
+            QComboBox:hover { border-color: @accent/150; }
             QComboBox::drop-down { border: none; }
             QComboBox QAbstractItemView {
                 background: #10101e;
                 color: white;
-                selection-background-color: rgba(0, 120, 212, 180);
+                selection-background-color: @accent/180;
                 border: 1px solid rgba(255, 255, 255, 10);
             }
-        """)
+        """))
 
         layout = QVBoxLayout(sidebar)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -259,13 +260,13 @@ class UiBuilderMixin:
         # Gradient-Akzentlinie oben
         _accent = QFrame()
         _accent.setFixedHeight(3)
-        _accent.setStyleSheet("""
+        _accent.setStyleSheet(theme.qss("""
             QFrame {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #0078d4, stop:0.5 #7b40e8, stop:1 transparent);
+                    stop:0 @accent, stop:0.5 #7b40e8, stop:1 transparent);
                 border: none;
             }
-        """)
+        """))
         layout.addWidget(_accent)
 
         # Ein-/Ausklappen. Unterkante auf Hoehe der gemeinsamen Kopfleiste.
@@ -302,17 +303,17 @@ class UiBuilderMixin:
         # Gleiches Lucide-Icon und gleicher Feldstil wie die Kategorie-Suche
         self.search_input.addAction(_svg_icon("search.svg", 14), QLineEdit.LeadingPosition)
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setStyleSheet("""
+        self.search_input.setStyleSheet(theme.qss("""
             QLineEdit {
                 padding: 6px 6px;
                 background: rgba(255, 255, 255, 8);
                 border: 1px solid rgba(255, 255, 255, 10);
                 border-radius: 8px;
-                color: #ededf2;
+                color: @text-1;
                 font-size: 13px;
             }
-            QLineEdit:focus { border-color: #0078d4; }
-        """)
+            QLineEdit:focus { border-color: @accent; }
+        """))
         self.search_input.returnPressed.connect(self._execute_search)
         self.search_input.textChanged.connect(self._on_search_text_changed)
         _search_wrapper = QWidget()
@@ -335,30 +336,30 @@ class UiBuilderMixin:
         # Such-Filter-Chips (nur im Suchmodus sichtbar)
         self.search_filter_row = QWidget()
         self.search_filter_row.setObjectName("searchFilterRow")
-        self.search_filter_row.setStyleSheet("""
+        self.search_filter_row.setStyleSheet(theme.qss("""
             #searchFilterRow {
                 background: rgba(255,255,255,3);
                 border-bottom: 1px solid rgba(255,255,255,6);
             }
             #searchFilterRow QLabel {
-                font-size: 11px; color: #8a8aa0;
+                font-size: 11px; color: @text-3;
             }
             #searchFilterRow QPushButton {
                 text-align: center; margin: 0;
                 padding: 5px 2px; border-radius: 10px; font-size: 12px;
-                background: transparent; border: 1px solid #3a3a50; color: #888;
+                background: transparent; border: 1px solid #3a3a50; color: @text-3;
             }
-            #searchFilterRow QPushButton:hover { border-color: #0078d4; color: #ccc; }
+            #searchFilterRow QPushButton:hover { border-color: @accent; color: @text-1; }
             #searchFilterRow QPushButton[active="true"] {
-                background: #0078d4; border-color: #0078d4; color: white; font-weight: bold;
+                background: @accent; border-color: @accent; color: white; font-weight: bold;
             }
             #searchFilterRow QPushButton#btnFilterAll {
-                border-color: #505068; color: #aaa;
+                border-color: #505068; color: @text-2;
             }
             #searchFilterRow QPushButton#btnFilterAll[active="true"] {
-                background: #0078d4; border-color: #0078d4; color: white;
+                background: @accent; border-color: @accent; color: white;
             }
-        """)
+        """))
         _sf_layout = QHBoxLayout(self.search_filter_row)
         _sf_layout.setContentsMargins(8, 5, 8, 5)
         _sf_layout.setSpacing(4)
@@ -392,16 +393,16 @@ class UiBuilderMixin:
         def _section_label(text):
             lbl = QLabel(text)
             self._sidebar_section_labels.append(lbl)
-            lbl.setStyleSheet("""
+            lbl.setStyleSheet(theme.qss("""
                 QLabel {
-                    color: #8a8aa0;
+                    color: @text-3;
                     font-size: 10px;
                     font-weight: bold;
                     letter-spacing: 1.5px;
                     padding: 0 18px;
                     margin: 0;
                 }
-            """)
+            """))
             return lbl
 
         layout.addWidget(_sep())
@@ -484,7 +485,7 @@ class UiBuilderMixin:
 
         # Einstellungen direkt unter Aktualisieren
         self.btn_settings = QPushButton(_tr("Einstellungen"))
-        self.btn_settings.setStyleSheet("""
+        self.btn_settings.setStyleSheet(theme.qss("""
             QPushButton {
                 text-align: left;
                 padding: 10px 16px;
@@ -492,15 +493,15 @@ class UiBuilderMixin:
                 border: 1px solid transparent;
                 border-radius: 8px;
                 background: transparent;
-                color: #8a8aa0;
+                color: @text-3;
                 font-size: 15px;
             }
             QPushButton:hover {
                 background-color: rgba(255, 255, 255, 6);
                 border-color: rgba(255, 255, 255, 8);
-                color: #aaa;
+                color: @text-2;
             }
-        """)
+        """))
         self.btn_settings.setIcon(_si("settings.svg"))
         self.btn_settings.setIconSize(_icon_size)
         self.btn_settings.clicked.connect(self._show_settings)
@@ -511,23 +512,23 @@ class UiBuilderMixin:
 
         # Update-Button (initially hidden, shown by _check_for_updates)
         self.btn_update = QPushButton(_tr("Update verfügbar"))
-        self.btn_update.setStyleSheet("""
+        self.btn_update.setStyleSheet(theme.qss("""
             QPushButton {
                 text-align: left;
                 padding: 10px 16px;
                 margin: 2px 8px;
-                border: 1px solid #27ae60;
+                border: 1px solid @success;
                 border-radius: 8px;
                 background: #1a3a2a;
-                color: #6fcf97;
+                color: @success-text;
                 font-size: 13px;
                 font-weight: bold;
             }
             QPushButton:hover {
-                background-color: #27ae60;
+                background-color: @success;
                 color: #fff;
             }
-        """)
+        """))
         self.btn_update.setCursor(Qt.PointingHandCursor)
         self.btn_update.hide()
         layout.addWidget(self.btn_update)
@@ -683,14 +684,14 @@ class UiBuilderMixin:
         h_row.addStretch()
 
         self.btn_close_settings = QPushButton(_tr("Schließen"))
-        self.btn_close_settings.setStyleSheet("""
+        self.btn_close_settings.setStyleSheet(theme.qss("""
             QPushButton {
                 padding: 5px 14px; border-radius: 6px;
                 background: #1a1a2e; border: 1px solid #282840;
-                color: #999; font-size: 12px;
+                color: @text-2; font-size: 12px;
             }
-            QPushButton:hover { background: #b02030; color: white; border-color: #b02030; }
-        """)
+            QPushButton:hover { background: @danger-strong; color: white; border-color: @danger-strong; }
+        """))
         self.btn_close_settings.clicked.connect(
             lambda: self.content_stack.setCurrentWidget(self.main_page)
         )
@@ -813,28 +814,28 @@ class UiBuilderMixin:
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
         self.btn_add_account = QPushButton(_tr("Account speichern"))
-        self.btn_add_account.setStyleSheet("""
+        self.btn_add_account.setStyleSheet(theme.qss("""
             QPushButton {
-                background: #0078d4; color: white; border: none;
+                background: @accent; color: white; border: none;
                 border-radius: 7px; padding: 8px 22px;
                 font-size: 13px; font-weight: 500;
             }
-            QPushButton:hover { background: #1a8ae4; }
-            QPushButton:pressed { background: #005fa8; }
+            QPushButton:hover { background: @accent-hover; }
+            QPushButton:pressed { background: @accent-pressed; }
             QPushButton:disabled { background: #1e1e30; color: #444; border: none; }
-        """)
+        """))
         self.btn_add_account.setFixedHeight(36)
         self.btn_add_account.clicked.connect(self._add_account)
         btn_row.addWidget(self.btn_add_account)
 
         self.btn_cancel_edit = QPushButton(_tr("Abbrechen"))
-        self.btn_cancel_edit.setStyleSheet("""
+        self.btn_cancel_edit.setStyleSheet(theme.qss("""
             QPushButton {
-                background: #1a1a2e; color: #999; border: 1px solid #282840;
+                background: #1a1a2e; color: @text-2; border: 1px solid #282840;
                 border-radius: 7px; padding: 8px 18px; font-size: 13px;
             }
-            QPushButton:hover { background: #24243c; color: #ccc; }
-        """)
+            QPushButton:hover { background: #24243c; color: @text-1; }
+        """))
         self.btn_cancel_edit.setFixedHeight(36)
         self.btn_cancel_edit.clicked.connect(self._cancel_edit)
         self.btn_cancel_edit.hide()
@@ -851,7 +852,7 @@ class UiBuilderMixin:
 
         self.account_list = QListWidget()
         self.account_list.setMaximumHeight(160)
-        self.account_list.setStyleSheet("""
+        self.account_list.setStyleSheet(theme.qss("""
             QListWidget {
                 background: #08081a;
                 border: 1px solid #1a1a2c;
@@ -866,16 +867,16 @@ class UiBuilderMixin:
             }
             QListWidget::item:hover { background: #141430; }
             QListWidget::item:selected {
-                background: rgba(0,120,212,22);
+                background: @accent/22;
                 color: white;
-                border-bottom-color: rgba(0,120,212,30);
+                border-bottom-color: @accent/30;
             }
             QScrollBar:vertical { background: transparent; width: 5px; }
             QScrollBar::handle:vertical {
                 background: rgba(255,255,255,14); border-radius: 3px;
             }
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-        """)
+        """))
         self.account_list.itemClicked.connect(self._on_account_list_clicked)
         c2.addWidget(self.account_list)
 
@@ -886,14 +887,14 @@ class UiBuilderMixin:
         acc_footer.addStretch()
 
         self.btn_delete_account = QPushButton(_tr("Löschen"))
-        self.btn_delete_account.setStyleSheet("""
+        self.btn_delete_account.setStyleSheet(theme.qss("""
             QPushButton {
-                background: transparent; color: #a03030;
+                background: transparent; color: @danger-strong;
                 border: 1px solid #3a1818; border-radius: 6px;
                 padding: 5px 16px; font-size: 12px;
             }
-            QPushButton:hover { background: #a03030; color: white; border-color: #a03030; }
-        """)
+            QPushButton:hover { background: @danger-strong; color: white; border-color: @danger-strong; }
+        """))
         self.btn_delete_account.setFixedHeight(28)
         self.btn_delete_account.clicked.connect(self._delete_account)
         acc_footer.addWidget(self.btn_delete_account)
@@ -917,14 +918,14 @@ class UiBuilderMixin:
         self.btn_refresh_line_info = QPushButton("↻")
         self.btn_refresh_line_info.setToolTip(_tr("Aktualisieren"))
         self.btn_refresh_line_info.setFixedSize(28, 28)
-        self.btn_refresh_line_info.setStyleSheet("""
+        self.btn_refresh_line_info.setStyleSheet(theme.qss("""
             QPushButton {
                 background: #181830; border: 1px solid #242440;
-                border-radius: 14px; color: #777; font-size: 14px;
+                border-radius: 14px; color: @text-3; font-size: 14px;
                 padding: 0;
             }
             QPushButton:hover { background: #222244; color: white; }
-        """)
+        """))
         self.btn_refresh_line_info.clicked.connect(
             lambda: asyncio.ensure_future(self._refresh_line_info())
         )
@@ -932,17 +933,17 @@ class UiBuilderMixin:
         c3.addLayout(ls_row)
 
         self.lbl_line_info = QLabel(_tr("Kein aktiver Account"))
-        self.lbl_line_info.setStyleSheet("""
+        self.lbl_line_info.setStyleSheet(theme.qss("""
             QLabel {
                 background: #08081a;
                 border: 1px solid #1a1a2c;
                 border-radius: 8px;
                 padding: 12px 14px;
-                color: #8a8aa0;
+                color: @text-3;
                 font-size: 13px;
                 line-height: 1.6;
             }
-        """)
+        """))
         self.lbl_line_info.setWordWrap(True)
         c3.addWidget(self.lbl_line_info)
 
@@ -975,7 +976,7 @@ class UiBuilderMixin:
         c4.addLayout(hw_row)
 
         self.lbl_hwdec_hint = QLabel(_tr("↻ App neu starten damit die Änderung wirkt"))
-        self.lbl_hwdec_hint.setStyleSheet("color: #e8691a; font-size: 11px; margin: 0 0 4px 0;")
+        self.lbl_hwdec_hint.setStyleSheet(theme.qss("color: @live; font-size: 11px; margin: 0 0 4px 0;"))
         self.lbl_hwdec_hint.hide()
         c4.addWidget(self.lbl_hwdec_hint)
 
@@ -1018,7 +1019,7 @@ class UiBuilderMixin:
         c5.addLayout(lang_row)
 
         self.lbl_lang_hint = QLabel(_tr("↻ App neu starten damit die Änderung wirkt"))
-        self.lbl_lang_hint.setStyleSheet("color: #e8691a; font-size: 11px; margin: 0;")
+        self.lbl_lang_hint.setStyleSheet(theme.qss("color: @live; font-size: 11px; margin: 0;"))
         self.lbl_lang_hint.hide()
         c5.addWidget(self.lbl_lang_hint)
 
@@ -1059,12 +1060,12 @@ class UiBuilderMixin:
     def _apply_channel_list_style(self, grid_mode: bool):
         """Setzt Stylesheet passend zum View-Modus"""
         if grid_mode:
-            self.channel_list.setStyleSheet("""
+            self.channel_list.setStyleSheet(theme.qss("""
                 QListWidget {
                     background-color: transparent;
                     border: none;
                     outline: 0;
-                    color: #ddd;
+                    color: @text-1;
                     font-size: 13px;
                     padding: 4px;
                 }
@@ -1078,8 +1079,8 @@ class UiBuilderMixin:
                     border: 1px solid rgba(255, 255, 255, 18);
                 }
                 QListWidget::item:selected {
-                    background-color: rgba(0, 120, 212, 40);
-                    border: 1px solid rgba(0, 120, 212, 110);
+                    background-color: @accent/40;
+                    border: 1px solid @accent/110;
                     color: white;
                 }
                 QScrollBar:vertical {
@@ -1095,14 +1096,14 @@ class UiBuilderMixin:
                     background: rgba(255, 255, 255, 80);
                 }
                 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-            """)
+            """))
         else:
-            self.channel_list.setStyleSheet("""
+            self.channel_list.setStyleSheet(theme.qss("""
                 QListWidget {
                     background-color: transparent;
                     border: none;
                     outline: 0;
-                    color: #ddd;
+                    color: @text-1;
                     font-size: 15px;
                     font-family: "Fira Sans";
                     font-weight: 500;
@@ -1121,8 +1122,8 @@ class UiBuilderMixin:
                     border: none;
                 }
                 QListWidget::item:selected {
-                    background-color: rgba(0, 120, 212, 22);
-                    border-left: 3px solid #0078d4;
+                    background-color: @accent/22;
+                    border-left: 3px solid @accent;
                     color: white;
                 }
                 QScrollBar:vertical {
@@ -1138,7 +1139,7 @@ class UiBuilderMixin:
                     background: rgba(255, 255, 255, 80);
                 }
                 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-            """)
+            """))
 
     def _fade_in_widget(self, widget, duration: int = 350):
         """Blendet ein Widget weich ein (z.B. frisch geladenes Poster)."""
@@ -1215,20 +1216,20 @@ class UiBuilderMixin:
         self.category_btn.setFixedHeight(HEADER_BAND_HEIGHT - 1)
         self.category_btn.setCursor(Qt.PointingHandCursor)
         self.category_btn.setToolTip(_tr("Kategorien"))
-        self.category_btn.setStyleSheet("""
+        self.category_btn.setStyleSheet(theme.qss("""
             QPushButton {
                 padding: 0 14px;
                 background: transparent;
                 border: none;
                 border-radius: 0;
-                color: #ededf2;
+                color: @text-1;
                 font-size: 13px;
                 font-weight: 600;
                 text-align: left;
             }
             QPushButton:hover { background: rgba(255, 255, 255, 8); }
             QPushButton[docked="true"]:hover { background: transparent; }
-        """)
+        """))
         self._category_items: list[tuple[str, str]] = []  # (name, id)
         self._current_category_index = -1
         self.category_btn.clicked.connect(self._toggle_category_list)
@@ -1250,14 +1251,14 @@ class UiBuilderMixin:
         _fav_layout.setSpacing(6)
 
         self._fav_filter_buttons = {}
-        _fav_btn_style = """
+        _fav_btn_style = theme.qss("""
             QPushButton {
                 padding: 4px 12px; border-radius: 12px; font-size: 12px;
-                background: transparent; border: 1px solid #2a2a3a; color: #888;
+                background: transparent; border: 1px solid #2a2a3a; color: @text-3;
             }
-            QPushButton:hover { border-color: #0078d4; color: #ccc; }
-            QPushButton[active="true"] { background: #0078d4; border-color: #0078d4; color: white; font-weight: bold; }
-        """
+            QPushButton:hover { border-color: @accent; color: @text-1; }
+            QPushButton[active="true"] { background: @accent; border-color: @accent; color: white; font-weight: bold; }
+        """)
         for label, ftype in [(_tr("Alle"), None), ("📺 " + _tr("Live"), "live"), ("🎬 " + _tr("Filme"), "vod"), ("📖 " + _tr("Serien"), "series")]:
             btn = QPushButton(label)
             btn.setStyleSheet(_fav_btn_style)
@@ -1278,17 +1279,17 @@ class UiBuilderMixin:
         _fav_sort_layout.setSpacing(8)
 
         _fav_sort_label = QLabel(_tr("Sortierung:"))
-        _fav_sort_label.setStyleSheet("color: #8a8aa0; font-size: 12px; border: none;")
+        _fav_sort_label.setStyleSheet(theme.qss("color: @text-3; font-size: 12px; border: none;"))
         _fav_sort_layout.addWidget(_fav_sort_label)
 
         self.fav_sort_combo = QComboBox()
         self.fav_sort_combo.setCursor(Qt.PointingHandCursor)
-        self.fav_sort_combo.setStyleSheet("""
+        self.fav_sort_combo.setStyleSheet(theme.qss("""
             QComboBox {
                 padding: 4px 8px;
                 background: transparent;
                 border: none;
-                color: #ccc;
+                color: @text-1;
                 font-size: 12px;
             }
             QComboBox:hover { color: white; }
@@ -1296,10 +1297,10 @@ class UiBuilderMixin:
             QComboBox QAbstractItemView {
                 background: #1e1e2e;
                 color: white;
-                selection-background-color: #0078d4;
+                selection-background-color: @accent;
                 border: 1px solid #2a2a3a;
             }
-        """)
+        """))
         self.fav_sort_combo.currentIndexChanged.connect(self._on_fav_sort_changed)
         _fav_sort_layout.addWidget(self.fav_sort_combo)
         _fav_sort_layout.addStretch()
@@ -1316,7 +1317,7 @@ class UiBuilderMixin:
         sort_layout.setSpacing(8)
 
         sort_label = QLabel(_tr("Sortierung:"))
-        sort_label.setStyleSheet("color: #8a8aa0; font-size: 12px; border: none;")
+        sort_label.setStyleSheet(theme.qss("color: @text-3; font-size: 12px; border: none;"))
         sort_layout.addWidget(sort_label)
 
         self.sort_combo = QComboBox()
@@ -1327,12 +1328,12 @@ class UiBuilderMixin:
             _tr("A – Z"),
             _tr("Z – A"),
         ])
-        self.sort_combo.setStyleSheet("""
+        self.sort_combo.setStyleSheet(theme.qss("""
             QComboBox {
                 padding: 4px 8px;
                 background: transparent;
                 border: none;
-                color: #ccc;
+                color: @text-1;
                 font-size: 12px;
             }
             QComboBox:hover { color: white; }
@@ -1340,10 +1341,10 @@ class UiBuilderMixin:
             QComboBox QAbstractItemView {
                 background: #1e1e2e;
                 color: white;
-                selection-background-color: #0078d4;
+                selection-background-color: @accent;
                 border: 1px solid #2a2a3a;
             }
-        """)
+        """))
         self.sort_combo.currentIndexChanged.connect(self._on_sort_changed)
         saved_sort = self.app_settings.get("vod_sort_index", 0)
         if saved_sort:
@@ -1365,33 +1366,33 @@ class UiBuilderMixin:
         self._loading_spinner.setRange(0, 0)
         self._loading_spinner.setFixedWidth(200)
         self._loading_spinner.setFixedHeight(6)
-        self._loading_spinner.setStyleSheet("""
+        self._loading_spinner.setStyleSheet(theme.qss("""
             QProgressBar {
                 background: #1a1a2a;
                 border: none;
                 border-radius: 3px;
             }
             QProgressBar::chunk {
-                background: #0078d4;
+                background: @accent;
                 border-radius: 3px;
             }
-        """)
+        """))
         self._loading_text = QLabel(_tr("Lade…"))
         self._loading_text.setAlignment(Qt.AlignCenter)
-        self._loading_text.setStyleSheet("color: #888; font-size: 13px;")
+        self._loading_text.setStyleSheet(theme.qss("color: @text-3; font-size: 13px;"))
         self._loading_retry_btn = QPushButton(_tr("Erneut versuchen"))
         self._loading_retry_btn.setFixedWidth(160)
-        self._loading_retry_btn.setStyleSheet("""
+        self._loading_retry_btn.setStyleSheet(theme.qss("""
             QPushButton {
                 padding: 8px 16px;
-                background: #0078d4;
+                background: @accent;
                 color: white;
                 border: none;
                 border-radius: 6px;
                 font-size: 13px;
             }
-            QPushButton:hover { background: #1a8ae8; }
-        """)
+            QPushButton:hover { background: @accent-hover; }
+        """))
         self._loading_retry_btn.clicked.connect(self._retry_load)
         self._loading_retry_btn.hide()
         cl_loading_layout.addWidget(self._loading_spinner, alignment=Qt.AlignCenter)
@@ -1418,15 +1419,15 @@ class UiBuilderMixin:
         # Splitter zwischen Kanalliste und EPG
         self._epg_splitter = QSplitter(Qt.Vertical)
         self._epg_splitter.setChildrenCollapsible(False)
-        self._epg_splitter.setStyleSheet("""
+        self._epg_splitter.setStyleSheet(theme.qss("""
             QSplitter::handle:vertical {
                 background: rgba(255, 255, 255, 8);
                 height: 3px;
             }
             QSplitter::handle:vertical:hover {
-                background: rgba(232, 105, 26, 200);
+                background: @live/200;
             }
-        """)
+        """))
         self._epg_splitter.addWidget(self.channel_list)
         self._epg_splitter.addWidget(self.epg_panel)
         self._epg_splitter.setSizes([99999, 0])
@@ -1497,14 +1498,14 @@ class UiBuilderMixin:
         self.epg_search_input = QLineEdit()
         self.epg_search_input.setPlaceholderText(_tr("Sendung suchen…"))
         self.epg_search_input.setClearButtonEnabled(True)
-        self.epg_search_input.setStyleSheet("""
+        self.epg_search_input.setStyleSheet(theme.qss("""
             QLineEdit {
                 padding: 7px 10px; background: rgba(255,255,255,5);
                 border: 1px solid rgba(255,255,255,10); border-radius: 8px;
                 color: white; font-size: 13px;
             }
-            QLineEdit:focus { border-color: rgba(0,120,212,180); background: rgba(0,120,212,8); }
-        """)
+            QLineEdit:focus { border-color: @accent/180; background: @accent/8; }
+        """))
         self.epg_search_input.textChanged.connect(self._epg_search_query_changed)
         h_lay.addWidget(self.epg_search_input)
 
@@ -1513,7 +1514,7 @@ class UiBuilderMixin:
         # ── Filter-Chips ─────────────────────────────────────────────────────
         filter_row = QWidget()
         filter_row.setObjectName("epgFilterRow")
-        filter_row.setStyleSheet("""
+        filter_row.setStyleSheet(theme.qss("""
             #epgFilterRow {
                 background: rgba(255,255,255,3);
                 border-bottom: 1px solid rgba(255,255,255,6);
@@ -1521,13 +1522,13 @@ class UiBuilderMixin:
             #epgFilterRow QPushButton {
                 text-align: center; margin: 0;
                 padding: 4px 14px; border-radius: 10px; font-size: 12px;
-                background: transparent; border: 1px solid #3a3a50; color: #888;
+                background: transparent; border: 1px solid #3a3a50; color: @text-3;
             }
-            #epgFilterRow QPushButton:hover { border-color: #0078d4; color: #ccc; }
+            #epgFilterRow QPushButton:hover { border-color: @accent; color: @text-1; }
             #epgFilterRow QPushButton[active="true"] {
-                background: #0078d4; border-color: #0078d4; color: white; font-weight: bold;
+                background: @accent; border-color: @accent; color: white; font-weight: bold;
             }
-        """)
+        """))
         f_lay = QHBoxLayout(filter_row)
         f_lay.setContentsMargins(10, 6, 10, 6)
         f_lay.setSpacing(6)
@@ -1558,16 +1559,16 @@ class UiBuilderMixin:
         loading_lay.setSpacing(4)
 
         self.epg_search_status_lbl = QLabel("")
-        self.epg_search_status_lbl.setStyleSheet("color: #8a8aa0; font-size: 11px;")
+        self.epg_search_status_lbl.setStyleSheet(theme.qss("color: @text-3; font-size: 11px;"))
         loading_lay.addWidget(self.epg_search_status_lbl)
 
         self.epg_search_progress = QProgressBar()
         self.epg_search_progress.setTextVisible(False)
         self.epg_search_progress.setFixedHeight(3)
-        self.epg_search_progress.setStyleSheet("""
+        self.epg_search_progress.setStyleSheet(theme.qss("""
             QProgressBar { background: rgba(255,255,255,8); border: none; border-radius: 1px; }
-            QProgressBar::chunk { background: #0078d4; border-radius: 1px; }
-        """)
+            QProgressBar::chunk { background: @accent; border-radius: 1px; }
+        """))
         loading_lay.addWidget(self.epg_search_progress)
         self.epg_search_loading_widget.hide()
 
@@ -1640,7 +1641,7 @@ class UiBuilderMixin:
 
         self.detail_channel_name = QLabel("")
         self.detail_channel_name.setStyleSheet(
-            "font-size: 14px; font-weight: 600; color: #ededf2; background: transparent; border: none;")
+            theme.qss("font-size: 14px; font-weight: 600; color: @text-1; background: transparent; border: none;"))
         self.detail_channel_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         back_bar_layout.addWidget(self.detail_channel_name, stretch=1)
         outer.addWidget(back_bar)
@@ -1670,7 +1671,7 @@ class UiBuilderMixin:
         # ── Programm: komplette Sendungsliste (vergangen / jetzt / kommend) ──
         prog_head = QLabel(_tr("PROGRAMM"))
         prog_head.setStyleSheet(
-            "font-size: 10px; font-weight: bold; color: #8a8aa0; letter-spacing: 2px; padding-top: 6px;"
+            theme.qss("font-size: 10px; font-weight: bold; color: @text-3; letter-spacing: 2px; padding-top: 6px;")
         )
         lay.addWidget(prog_head)
 
@@ -1759,16 +1760,16 @@ class UiBuilderMixin:
         right_col.setContentsMargins(0, 0, 0, 0)
 
         self.epg_channel_name = QLabel("")
-        self.epg_channel_name.setStyleSheet("font-size: 14px; font-weight: bold; color: #e8691a;")
+        self.epg_channel_name.setStyleSheet(theme.qss("font-size: 14px; font-weight: bold; color: @live;"))
         self.epg_channel_name.setWordWrap(False)
         right_col.addWidget(self.epg_channel_name)
 
         self.epg_now_label = QLabel(_tr("JETZT"))
-        self.epg_now_label.setStyleSheet("font-size: 9px; font-weight: bold; color: #e8691a; letter-spacing: 1px;")
+        self.epg_now_label.setStyleSheet(theme.qss("font-size: 9px; font-weight: bold; color: @live; letter-spacing: 1px;"))
         right_col.addWidget(self.epg_now_label)
 
         self.epg_now_title = QLabel("")
-        self.epg_now_title.setStyleSheet("font-size: 15px; font-weight: bold; color: #eee;")
+        self.epg_now_title.setStyleSheet(theme.qss("font-size: 15px; font-weight: bold; color: @text-1;"))
         self.epg_now_title.setWordWrap(True)
         self.epg_now_title.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         right_col.addWidget(self.epg_now_title)
@@ -1776,25 +1777,25 @@ class UiBuilderMixin:
         self.epg_progress = QProgressBar()
         self.epg_progress.setFixedHeight(3)
         self.epg_progress.setTextVisible(False)
-        self.epg_progress.setStyleSheet("""
+        self.epg_progress.setStyleSheet(theme.qss("""
             QProgressBar { background: rgba(255,255,255,8); border: none; border-radius: 1px; }
-            QProgressBar::chunk { background: #e8691a; border-radius: 1px; }
-        """)
+            QProgressBar::chunk { background: @live; border-radius: 1px; }
+        """))
         right_col.addWidget(self.epg_progress)
 
         # Beschreibung (versteckt)
         self.epg_now_desc = QLabel("")
-        self.epg_now_desc.setStyleSheet("font-size: 13px; color: #888;")
+        self.epg_now_desc.setStyleSheet(theme.qss("font-size: 13px; color: @text-3;"))
         self.epg_now_desc.setWordWrap(True)
         self.epg_now_desc.hide()
         right_col.addWidget(self.epg_now_desc)
 
         self.epg_next_label = QLabel(_tr("DANACH"))
-        self.epg_next_label.setStyleSheet("font-size: 9px; font-weight: bold; color: #8a8aa0; letter-spacing: 1px;")
+        self.epg_next_label.setStyleSheet(theme.qss("font-size: 9px; font-weight: bold; color: @text-3; letter-spacing: 1px;"))
         right_col.addWidget(self.epg_next_label)
 
         self.epg_next_title = QLabel("")
-        self.epg_next_title.setStyleSheet("font-size: 13px; color: #888;")
+        self.epg_next_title.setStyleSheet(theme.qss("font-size: 13px; color: @text-3;"))
         self.epg_next_title.setWordWrap(True)
         self.epg_next_title.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         right_col.addWidget(self.epg_next_title)
@@ -1806,18 +1807,18 @@ class UiBuilderMixin:
         self.btn_full_epg.setToolTip(_tr("Vollständiges Sendeprogramm anzeigen"))
         self.btn_full_epg.setFixedHeight(24)
         self.btn_full_epg.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-        self.btn_full_epg.setStyleSheet("""
+        self.btn_full_epg.setStyleSheet(theme.qss("""
             QPushButton {
                 background: transparent;
-                color: #e8691a;
-                border: 1px solid #e8691a;
+                color: @live;
+                border: 1px solid @live;
                 padding: 2px 12px;
                 border-radius: 4px;
                 font-size: 11px;
             }
-            QPushButton:hover { background-color: #e8691a; color: white; }
+            QPushButton:hover { background-color: @live; color: white; }
             QPushButton:disabled { border-color: #333; color: #444; }
-        """)
+        """))
         self.btn_full_epg.clicked.connect(self._toggle_channel_detail)
         self.btn_full_epg.setEnabled(False)
         btn_row = QHBoxLayout()
@@ -1848,13 +1849,13 @@ class UiBuilderMixin:
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(8, 0, 8, 0)
         self.btn_series_back = QPushButton(_tr("\u2190 Zur\u00fcck"))
-        self.btn_series_back.setStyleSheet("""
+        self.btn_series_back.setStyleSheet(theme.qss("""
             QPushButton {
-                background: transparent; color: #0078d4; border: none;
+                background: transparent; color: @accent; border: none;
                 font-size: 13px; padding: 4px 8px; border-radius: 6px;
             }
-            QPushButton:hover { background-color: #1a1a2a; color: #1094e8; }
-        """)
+            QPushButton:hover { background-color: #1a1a2a; color: @accent-hover; }
+        """))
         self.btn_series_back.clicked.connect(self._series_back)
         header_layout.addWidget(self.btn_series_back)
         header_layout.addStretch()
@@ -1892,16 +1893,16 @@ class UiBuilderMixin:
         info_col.addWidget(self.series_title_label)
 
         self.series_subtitle_label = QLabel("")
-        self.series_subtitle_label.setStyleSheet("font-size: 14px; color: #999;")
+        self.series_subtitle_label.setStyleSheet(theme.qss("font-size: 14px; color: @text-2;"))
         self.series_subtitle_label.setWordWrap(True)
         info_col.addWidget(self.series_subtitle_label)
 
         self.series_rating_label = QLabel("")
-        self.series_rating_label.setStyleSheet("""
-            font-size: 12px; font-weight: bold; color: #f0c040;
+        self.series_rating_label.setStyleSheet(theme.qss("""
+            font-size: 12px; font-weight: bold; color: @gold;
             background-color: #1e1c08; padding: 3px 10px;
             border-radius: 5px; border: 1px solid #3a3810;
-        """)
+        """))
         self.series_rating_label.hide()
         info_col.addWidget(self.series_rating_label, alignment=Qt.AlignLeft)
 
@@ -1936,31 +1937,31 @@ class UiBuilderMixin:
         season_layout.setSpacing(12)
 
         self.season_combo = QComboBox()
-        self.season_combo.setStyleSheet("""
+        self.season_combo.setStyleSheet(theme.qss("""
             QComboBox {
                 padding: 6px 16px; background: #1a1a2a;
                 border: 1px solid #2a2a3a; border-radius: 14px;
-                color: #ccc; font-size: 13px; min-width: 140px;
+                color: @text-1; font-size: 13px; min-width: 140px;
             }
-            QComboBox:hover { border-color: #0078d4; color: white; }
+            QComboBox:hover { border-color: @accent; color: white; }
             QComboBox::drop-down { border: none; padding-right: 8px; }
             QComboBox QAbstractItemView {
                 background: #1a1a2a; color: white;
-                selection-background-color: #0078d4;
+                selection-background-color: @accent;
                 border: 1px solid #2a2a3a;
             }
-        """)
+        """))
         self.season_combo.currentIndexChanged.connect(self._on_season_changed)
         season_layout.addWidget(self.season_combo)
 
         self.btn_series_trailer = QPushButton(_tr("Trailer"))
-        self.btn_series_trailer.setStyleSheet("""
+        self.btn_series_trailer.setStyleSheet(theme.qss("""
             QPushButton {
-                background: transparent; color: #0078d4; border: 1px solid #0078d4;
+                background: transparent; color: @accent; border: 1px solid @accent;
                 padding: 6px 20px; border-radius: 14px; font-size: 13px;
             }
-            QPushButton:hover { background-color: #0078d4; color: white; }
-        """)
+            QPushButton:hover { background-color: @accent; color: white; }
+        """))
         self.btn_series_trailer.clicked.connect(self._play_series_trailer)
         self.btn_series_trailer.hide()
         season_layout.addWidget(self.btn_series_trailer)
@@ -2012,13 +2013,13 @@ class UiBuilderMixin:
         header_layout.setContentsMargins(8, 0, 8, 0)
 
         self.btn_vod_back = QPushButton(_tr("\u2190 Zur\u00fcck"))
-        self.btn_vod_back.setStyleSheet("""
+        self.btn_vod_back.setStyleSheet(theme.qss("""
             QPushButton {
-                background: transparent; color: #0078d4; border: none;
+                background: transparent; color: @accent; border: none;
                 font-size: 13px; padding: 4px 8px; border-radius: 6px;
             }
-            QPushButton:hover { background-color: #1a1a2a; color: #1094e8; }
-        """)
+            QPushButton:hover { background-color: #1a1a2a; color: @accent-hover; }
+        """))
         self.btn_vod_back.clicked.connect(self._vod_back)
         header_layout.addWidget(self.btn_vod_back)
 
@@ -2032,10 +2033,10 @@ class UiBuilderMixin:
         self.vod_loading_bar.setRange(0, 0)
         self.vod_loading_bar.setFixedHeight(3)
         self.vod_loading_bar.setTextVisible(False)
-        self.vod_loading_bar.setStyleSheet("""
+        self.vod_loading_bar.setStyleSheet(theme.qss("""
             QProgressBar { background: rgba(255,255,255,8); border: none; }
-            QProgressBar::chunk { background: #0078d4; }
-        """)
+            QProgressBar::chunk { background: @accent; }
+        """))
         self.vod_loading_bar.hide()
         layout.addWidget(self.vod_loading_bar)
 
@@ -2107,25 +2108,25 @@ class UiBuilderMixin:
         btn_layout.setSpacing(10)
 
         self.btn_play_vod = QPushButton(_tr("\u25B6\uFE0E  Abspielen"))
-        self.btn_play_vod.setStyleSheet("""
+        self.btn_play_vod.setStyleSheet(theme.qss("""
             QPushButton {
-                background-color: #0078d4; color: white; border: none;
+                background-color: @accent; color: white; border: none;
                 padding: 14px 48px; border-radius: 8px;
                 font-size: 16px; font-weight: bold;
             }
-            QPushButton:hover { background-color: #1094e8; }
-        """)
+            QPushButton:hover { background-color: @accent-hover; }
+        """))
         self.btn_play_vod.clicked.connect(self._play_current_vod)
         btn_layout.addWidget(self.btn_play_vod)
 
         self.btn_trailer = QPushButton(_tr("Trailer"))
-        self.btn_trailer.setStyleSheet("""
+        self.btn_trailer.setStyleSheet(theme.qss("""
             QPushButton {
-                background: rgba(255,255,255,14); color: #eee; border: 1px solid rgba(255,255,255,40);
+                background: rgba(255,255,255,14); color: @text-1; border: 1px solid rgba(255,255,255,40);
                 padding: 14px 36px; border-radius: 8px; font-size: 16px;
             }
             QPushButton:hover { background-color: rgba(255,255,255,30); border-color: rgba(255,255,255,80); }
-        """)
+        """))
         self.btn_trailer.clicked.connect(self._play_trailer)
         self.btn_trailer.hide()
         btn_layout.addWidget(self.btn_trailer)
@@ -2138,7 +2139,7 @@ class UiBuilderMixin:
         self.vod_plot_label = QLabel("")
         self.vod_plot_label.setWordWrap(True)
         self.vod_plot_label.setMaximumWidth(980)
-        self.vod_plot_label.setStyleSheet("color: #ddd; font-size: 16px; line-height: 1.7;")
+        self.vod_plot_label.setStyleSheet(theme.qss("color: @text-1; font-size: 16px; line-height: 1.7;"))
         self.vod_plot_label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         info_layout.addWidget(self.vod_plot_label)
 
@@ -2149,10 +2150,10 @@ class UiBuilderMixin:
         dir_row.setContentsMargins(0, 4, 0, 0)
         dir_row.setSpacing(8)
         dir_header = QLabel(_tr("Regie") + ":")
-        dir_header.setStyleSheet("font-size: 15px; font-weight: bold; color: #888;")
+        dir_header.setStyleSheet(theme.qss("font-size: 15px; font-weight: bold; color: @text-3;"))
         dir_row.addWidget(dir_header)
         self.vod_director_label = QLabel("")
-        self.vod_director_label.setStyleSheet("color: #ccc; font-size: 15px;")
+        self.vod_director_label.setStyleSheet(theme.qss("color: @text-1; font-size: 15px;"))
         dir_row.addWidget(self.vod_director_label, stretch=1)
         info_layout.addWidget(self.vod_director_widget)
 
@@ -2183,7 +2184,7 @@ class UiBuilderMixin:
         cast_outer.setContentsMargins(0, 0, 0, 0)
         cast_outer.setSpacing(10)
         cast_header = QLabel(_tr("Besetzung"))
-        cast_header.setStyleSheet("font-size: 18px; font-weight: bold; color: #eee;")
+        cast_header.setStyleSheet(theme.qss("font-size: 18px; font-weight: bold; color: @text-1;"))
         cast_outer.addWidget(cast_header)
         # Flow-Layout fuer Schauspieler-Chips
         self.vod_cast_flow = QWidget()
@@ -2235,7 +2236,7 @@ class UiBuilderMixin:
         header_layout.addSpacing(6)
 
         self.player_title = QLabel("")
-        self.player_title.setStyleSheet("font-size: 12px; font-weight: bold; color: #ccc;")
+        self.player_title.setStyleSheet(theme.qss("font-size: 12px; font-weight: bold; color: @text-1;"))
         header_layout.addWidget(self.player_title)
         header_layout.addStretch()
 
@@ -2265,14 +2266,14 @@ class UiBuilderMixin:
         # Buffering-Overlay
         self.buffering_overlay = QLabel(_tr("Laden…"))
         self.buffering_overlay.setAlignment(Qt.AlignCenter)
-        self.buffering_overlay.setStyleSheet("""
+        self.buffering_overlay.setStyleSheet(theme.qss("""
             QLabel {
                 background-color: rgba(0, 0, 0, 180);
-                color: #e8691a;
+                color: @live;
                 font-size: 16px;
                 font-weight: bold;
             }
-        """)
+        """))
         self.buffering_overlay.hide()
         self.buffering_overlay.setParent(player_container)
         self._buffering_text = _tr("Laden")
@@ -2327,7 +2328,7 @@ class UiBuilderMixin:
 
         self.overlay_channel_name = QLabel()
         self.overlay_channel_name.setStyleSheet(
-            "color: #e8691a; font-size: 12px; font-weight: bold; background: transparent;"
+            theme.qss("color: @live; font-size: 12px; font-weight: bold; background: transparent;")
         )
         _ov_text.addWidget(self.overlay_channel_name)
 
@@ -2337,7 +2338,7 @@ class UiBuilderMixin:
         _now_row.setContentsMargins(0, 0, 0, 0)
         self.overlay_now_lbl = QLabel(_tr("JETZT"))
         self.overlay_now_lbl.setStyleSheet(
-            "color: #e8691a; font-size: 9px; font-weight: bold; letter-spacing: 1px; background: transparent;"
+            theme.qss("color: @live; font-size: 9px; font-weight: bold; letter-spacing: 1px; background: transparent;")
         )
         self.overlay_now_lbl.setFixedWidth(46)
         _now_row.addWidget(self.overlay_now_lbl, alignment=Qt.AlignVCenter)
@@ -2354,13 +2355,13 @@ class UiBuilderMixin:
         _next_row.setContentsMargins(0, 0, 0, 0)
         self.overlay_next_lbl = QLabel(_tr("DANACH"))
         self.overlay_next_lbl.setStyleSheet(
-            "color: #888; font-size: 9px; font-weight: bold; letter-spacing: 1px; background: transparent;"
+            theme.qss("color: @text-3; font-size: 9px; font-weight: bold; letter-spacing: 1px; background: transparent;")
         )
         self.overlay_next_lbl.setFixedWidth(46)
         _next_row.addWidget(self.overlay_next_lbl, alignment=Qt.AlignVCenter)
         self.overlay_next_title = QLabel()
         self.overlay_next_title.setStyleSheet(
-            "color: #aaa; font-size: 14px; background: transparent;"
+            theme.qss("color: @text-2; font-size: 14px; background: transparent;")
         )
         _next_row.addWidget(self.overlay_next_title, stretch=1)
         _ov_text.addLayout(_next_row)
@@ -2495,17 +2496,17 @@ class UiBuilderMixin:
         layout.setSpacing(8)
 
         # Ghost-Buttons: Aktionen, nicht mit dem aktiven Sidebar-Tab verwechselbar
-        _epg_btn_style = """
+        _epg_btn_style = theme.qss("""
             QPushButton {
                 background: rgba(255, 255, 255, 15);
                 border: 1px solid rgba(255, 255, 255, 25);
                 border-radius: 14px;
                 padding: 0px 12px;
-                color: #ddd;
+                color: @text-1;
                 font-size: 12px; font-weight: 600;
             }
             QPushButton:hover { background: rgba(255, 255, 255, 30); color: white; }
-        """
+        """)
         _epg_icon_size = QSize(16, 16)
 
         self.live_epg_von_anfang_btn = QPushButton(" " + _tr("Von Anfang"))
@@ -2535,23 +2536,24 @@ class UiBuilderMixin:
         layout.addWidget(self.live_epg_epg_btn)
 
         layout.addSpacing(6)
-        _time_style = "color: #a6a6b8; font-size: 11px; background: transparent; border: none;"
+        _time_style = theme.qss("color: @text-2; font-size: 11px; background: transparent; border: none;")
         self.live_epg_start_lbl = QLabel()
         self.live_epg_start_lbl.setStyleSheet(_time_style)
         layout.addWidget(self.live_epg_start_lbl)
 
         self.live_epg_seek_slider = ClickSlider(Qt.Horizontal)
         self.live_epg_seek_slider.setRange(0, 1000)
-        self.live_epg_seek_slider.setStyleSheet("""
+        self.live_epg_seek_slider.setStyleSheet(theme.qss("""
+            QSlider { background: transparent; }  /* sonst schwarze Player-Palette */
             QSlider::groove:horizontal {
                 background: #1e1e2e; height: 4px; border-radius: 2px;
             }
             QSlider::handle:horizontal {
-                background: #e8691a; width: 12px; height: 12px;
+                background: @live; width: 12px; height: 12px;
                 margin: -4px 0; border-radius: 6px;
             }
-            QSlider::sub-page:horizontal { background: #e8691a; border-radius: 2px; }
-        """)
+            QSlider::sub-page:horizontal { background: @live; border-radius: 2px; }
+        """))
         self.live_epg_seek_slider.sliderPressed.connect(
             lambda: setattr(self, '_live_epg_seeking', True))
         self.live_epg_seek_slider.sliderReleased.connect(self._on_live_epg_seek_released)
@@ -2561,10 +2563,10 @@ class UiBuilderMixin:
         self.live_epg_progress = QProgressBar()
         self.live_epg_progress.setFixedHeight(4)
         self.live_epg_progress.setTextVisible(False)
-        self.live_epg_progress.setStyleSheet("""
+        self.live_epg_progress.setStyleSheet(theme.qss("""
             QProgressBar { background: rgba(255,255,255,8); border: none; border-radius: 2px; }
-            QProgressBar::chunk { background: #e8691a; border-radius: 2px; }
-        """)
+            QProgressBar::chunk { background: @live; border-radius: 2px; }
+        """))
         self.live_epg_progress.hide()
         layout.addWidget(self.live_epg_progress, stretch=1)
 
@@ -2579,7 +2581,7 @@ class UiBuilderMixin:
         """Erstellt die Player-Steuerleiste"""
         bar = QFrame()
         bar.setFixedHeight(50)
-        bar.setStyleSheet("""
+        bar.setStyleSheet(theme.qss("""
             QFrame#controlBar {
                 background-color: rgba(8, 8, 20, 220);
                 border-top: 1px solid rgba(255, 255, 255, 7);
@@ -2591,9 +2593,9 @@ class UiBuilderMixin:
                 padding: 4px;
             }
             QPushButton:hover { background-color: rgba(255, 255, 255, 10); }
-            QPushButton#recordBtn:checked { background: rgba(255, 68, 68, 18); }
-            QPushButton#recordBtn:checked:hover { background: rgba(255, 68, 68, 35); }
-        """)
+            QPushButton#recordBtn:checked { background: @danger/18; }
+            QPushButton#recordBtn:checked:hover { background: @danger/35; }
+        """))
         bar.setObjectName("controlBar")
 
         _CTRL_ICON = 20   # transport buttons
@@ -2629,7 +2631,7 @@ class UiBuilderMixin:
         self.btn_record = QPushButton()
         self.btn_record.setObjectName("recordBtn")
         self.btn_record.setCheckable(True)
-        self.btn_record.setIcon(_pi_colored("record.svg", _CTRL_ICON - 2, "#ff4444"))
+        self.btn_record.setIcon(_pi_colored("record.svg", _CTRL_ICON - 2, theme.DANGER))
         self.btn_record.setIconSize(QSize(_CTRL_ICON - 2, _CTRL_ICON - 2))
         self.btn_record.setFixedSize(36, 36)
         self.btn_record.setToolTip(_tr("Aufnahme starten / stoppen"))
@@ -2672,11 +2674,15 @@ class UiBuilderMixin:
         self.btn_skip_forward.clicked.connect(lambda: self._skip_seconds(30))
         layout.addWidget(self.btn_skip_forward)
 
-        # Separator
-        _sep = lambda: (lambda s: (s.setFrameShape(QFrame.VLine), s.setFixedHeight(20),
-                         s.setStyleSheet("QFrame{color:rgba(255,255,255,12);}")))(QFrame())
-        sep1 = QFrame(); sep1.setFrameShape(QFrame.VLine)
-        sep1.setFixedHeight(20); sep1.setStyleSheet("QFrame{color:rgba(255,255,255,12);}")
+        # Trennlinie: 1px Flaeche statt QFrame.VLine - die zeichnet mit der
+        # (schwarzen) Player-Palette einen 3px-Balken, im Vollbild deutlich sichtbar
+        def _sep():
+            line = QFrame()
+            line.setFixedSize(1, 20)
+            line.setStyleSheet("QFrame { background: rgba(255,255,255,24); border: none; }")
+            return line
+
+        sep1 = _sep()
         layout.addWidget(sep1)
 
         # Lautstärke-Icon + Slider (klickbar zum Muten)
@@ -2694,22 +2700,22 @@ class UiBuilderMixin:
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setValue(100)
         self.volume_slider.setFixedWidth(88)
-        self.volume_slider.setStyleSheet("""
+        self.volume_slider.setStyleSheet(theme.qss("""
+            QSlider { background: transparent; }  /* sonst schwarze Player-Palette */
             QSlider::groove:horizontal { background: rgba(255,255,255,15); height: 4px; border-radius: 2px; }
-            QSlider::handle:horizontal { background: #e8691a; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }
-            QSlider::sub-page:horizontal { background: #e8691a; border-radius: 2px; }
-        """)
+            QSlider::handle:horizontal { background: @live; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }
+            QSlider::sub-page:horizontal { background: @live; border-radius: 2px; }
+        """))
         self.volume_slider.valueChanged.connect(self._on_volume_changed)
         layout.addWidget(self.volume_slider)
 
-        sep2 = QFrame(); sep2.setFrameShape(QFrame.VLine)
-        sep2.setFixedHeight(20); sep2.setStyleSheet("QFrame{color:rgba(255,255,255,12);}")
+        sep2 = _sep()
         layout.addWidget(sep2)
 
         # Positions-Label
         self.player_pos_label = QLabel("00:00")
         self.player_pos_label.setFixedWidth(48)
-        self.player_pos_label.setStyleSheet("color: #888; font-size: 11px; background: transparent;")
+        self.player_pos_label.setStyleSheet(theme.qss("color: @text-3; font-size: 11px; background: transparent;"))
         self.player_pos_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         layout.addWidget(self.player_pos_label)
 
@@ -2718,11 +2724,12 @@ class UiBuilderMixin:
         self.seek_slider = ClickSlider(Qt.Horizontal)
         self.seek_slider.setRange(0, 1000)
         self.seek_slider.setValue(0)
-        self.seek_slider.setStyleSheet("""
+        self.seek_slider.setStyleSheet(theme.qss("""
+            QSlider { background: transparent; }  /* sonst schwarze Player-Palette */
             QSlider::groove:horizontal { background: rgba(255,255,255,15); height: 4px; border-radius: 2px; }
-            QSlider::handle:horizontal { background: #e8691a; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }
-            QSlider::sub-page:horizontal { background: #e8691a; border-radius: 2px; }
-        """)
+            QSlider::handle:horizontal { background: @live; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }
+            QSlider::sub-page:horizontal { background: @live; border-radius: 2px; }
+        """))
         self.seek_slider.sliderPressed.connect(self._on_seek_pressed)
         self.seek_slider.sliderReleased.connect(self._on_seek_released)
         layout.addWidget(self.seek_slider, stretch=1)
@@ -2730,7 +2737,7 @@ class UiBuilderMixin:
         # Dauer-Label
         self.player_dur_label = QLabel("00:00")
         self.player_dur_label.setFixedWidth(48)
-        self.player_dur_label.setStyleSheet("color: #888; font-size: 11px; background: transparent;")
+        self.player_dur_label.setStyleSheet(theme.qss("color: @text-3; font-size: 11px; background: transparent;"))
         layout.addWidget(self.player_dur_label)
 
         self.player_info_label = QLabel("")  # Kompatibilitäts-Platzhalter
@@ -2739,31 +2746,30 @@ class UiBuilderMixin:
         # LIVE-Badge
         self.btn_go_live = QPushButton("LIVE")
         self.btn_go_live.setFixedHeight(24)
-        self.btn_go_live.setStyleSheet("""
+        self.btn_go_live.setStyleSheet(theme.qss("""
             QPushButton {
-                background: rgba(232,105,26,12); color: #e8691a;
-                border: 1px solid rgba(232,105,26,160); padding: 0px 12px;
+                background: @live/12; color: @live;
+                border: 1px solid @live/160; padding: 0px 12px;
                 border-radius: 12px; font-size: 11px; font-weight: 700; letter-spacing: 1px;
             }
-            QPushButton:hover { background: rgba(232,105,26,30); border-color: #e8691a; }
-        """)
+            QPushButton:hover { background: @live/30; border-color: @live; }
+        """))
         self.btn_go_live.clicked.connect(self._go_live)
         self.btn_go_live.hide()
         layout.addWidget(self.btn_go_live)
 
-        sep3 = QFrame(); sep3.setFrameShape(QFrame.VLine)
-        sep3.setFixedHeight(20); sep3.setStyleSheet("QFrame{color:rgba(255,255,255,12);}")
+        sep3 = _sep()
         layout.addWidget(sep3)
 
         # Secondary icon buttons (Audio / Sub / Info / Zoom)
-        _pill_style = """
+        _pill_style = theme.qss("""
             QPushButton {
                 background: transparent; border: 1px solid rgba(255,255,255,10);
-                border-radius: 6px; padding: 2px 8px; color: #888; font-size: 11px;
+                border-radius: 6px; padding: 2px 8px; color: @text-3; font-size: 11px;
             }
-            QPushButton:hover { border-color: rgba(255,255,255,25); color: #ccc; }
-            QPushButton:checked { border-color: rgba(232,105,26,180); color: #e8691a; }
-        """
+            QPushButton:hover { border-color: rgba(255,255,255,25); color: @text-1; }
+            QPushButton:checked { border-color: @live/180; color: @live; }
+        """)
 
         self.btn_audio = QPushButton()
         self.btn_audio.setIcon(_pi("headphones.svg", _SIDE_ICON))
@@ -2791,15 +2797,15 @@ class UiBuilderMixin:
 
         self.btn_stream_info = QPushButton()
         self.btn_stream_info.setCheckable(True)
-        self.btn_stream_info.setIcon(_pi_colored("info.svg", _SIDE_ICON, "#e8691a"))
+        self.btn_stream_info.setIcon(_pi_colored("info.svg", _SIDE_ICON, theme.LIVE))
         self.btn_stream_info.setIconSize(QSize(_SIDE_ICON, _SIDE_ICON))
         self.btn_stream_info.setFixedSize(32, 32)
         self.btn_stream_info.setToolTip(_tr("Stream-Info"))
-        self.btn_stream_info.setStyleSheet("""
+        self.btn_stream_info.setStyleSheet(theme.qss("""
             QPushButton { background: transparent; border: none; border-radius: 6px; padding: 4px; }
             QPushButton:hover { background: rgba(255,255,255,10); }
-            QPushButton:checked { background: rgba(232,105,26,15); }
-        """)
+            QPushButton:checked { background: @live/15; }
+        """))
         self.btn_stream_info.clicked.connect(self._toggle_stream_info)
         layout.addWidget(self.btn_stream_info)
 
@@ -2815,8 +2821,7 @@ class UiBuilderMixin:
         self.btn_zoom.clicked.connect(self._cycle_zoom_mode)
         layout.addWidget(self.btn_zoom)
 
-        sep4 = QFrame(); sep4.setFrameShape(QFrame.VLine)
-        sep4.setFixedHeight(20); sep4.setStyleSheet("QFrame{color:rgba(255,255,255,12);}")
+        sep4 = _sep()
         layout.addWidget(sep4)
 
         # Vollbild
@@ -2834,28 +2839,28 @@ class UiBuilderMixin:
         """Fehlermeldung direkt im Video (auch im Vollbild sichtbar)"""
         overlay = QFrame(parent)
         overlay.setObjectName("streamErrorOverlay")
-        overlay.setStyleSheet("""
+        overlay.setStyleSheet(theme.qss("""
             #streamErrorOverlay { background-color: rgba(8, 8, 20, 225); }
             QLabel { background: transparent; }
             QPushButton {
                 border-radius: 8px; padding: 8px 18px;
                 font-size: 14px; font-weight: 600;
             }
-            QPushButton#errRetryBtn { background: #0078d4; color: white; border: none; }
-            QPushButton#errRetryBtn:hover { background: #1a8ae4; }
+            QPushButton#errRetryBtn { background: @accent; color: white; border: none; }
+            QPushButton#errRetryBtn:hover { background: @accent-hover; }
             QPushButton#errOtherBtn {
-                background: rgba(255, 255, 255, 15); color: #ddd;
+                background: rgba(255, 255, 255, 15); color: @text-1;
                 border: 1px solid rgba(255, 255, 255, 30);
             }
             QPushButton#errOtherBtn:hover { background: rgba(255, 255, 255, 30); }
-        """)
+        """))
         lay = QVBoxLayout(overlay)
         lay.setContentsMargins(24, 24, 24, 24)
         lay.setSpacing(8)
         lay.addStretch(1)
 
         icon = QLabel()
-        icon.setPixmap(_pi_colored("x.svg", 40, "#e5484d").pixmap(QSize(40, 40), QIcon.Normal, QIcon.On))
+        icon.setPixmap(_pi_colored("x.svg", 40, theme.DANGER).pixmap(QSize(40, 40), QIcon.Normal, QIcon.On))
         icon.setAlignment(Qt.AlignCenter)
         lay.addWidget(icon)
 
@@ -2868,7 +2873,7 @@ class UiBuilderMixin:
         self.stream_error_text = QLabel()
         self.stream_error_text.setAlignment(Qt.AlignCenter)
         self.stream_error_text.setWordWrap(True)
-        self.stream_error_text.setStyleSheet("color: #aaa; font-size: 14px;")
+        self.stream_error_text.setStyleSheet(theme.qss("color: @text-2; font-size: 14px;"))
         lay.addWidget(self.stream_error_text)
 
         lay.addSpacing(10)
@@ -2906,25 +2911,25 @@ class UiBuilderMixin:
         """Creates the stream info HUD overlay (floating over the video, top-right)."""
         panel = QFrame()
         panel.setObjectName("streamInfoPanel")
-        panel.setStyleSheet("""
+        panel.setStyleSheet(theme.qss("""
             #streamInfoPanel {
                 background-color: rgba(8, 8, 22, 185);
                 border: 1px solid rgba(255, 255, 255, 12);
                 border-radius: 12px;
             }
             QLabel[role="header"] {
-                color: #8a8aa0;
+                color: @text-3;
                 font-size: 9px;
                 font-weight: bold;
                 letter-spacing: 1.5px;
                 background: transparent;
             }
             QLabel {
-                color: #ddd;
+                color: @text-1;
                 background: transparent;
                 font-size: 12px;
             }
-        """)
+        """))
         panel.setFixedWidth(180)
 
         layout = QVBoxLayout(panel)
@@ -2934,8 +2939,8 @@ class UiBuilderMixin:
         def _header(text):
             lbl = QLabel(text)
             lbl.setProperty("role", "header")
-            lbl.setStyleSheet("color: #8a8aa0; font-size: 9px; font-weight: bold; "
-                              "letter-spacing: 1.5px; background: transparent;")
+            lbl.setStyleSheet(theme.qss("color: @text-3; font-size: 9px; font-weight: bold; "
+                              "letter-spacing: 1.5px; background: transparent;"))
             return lbl
 
         # Video
@@ -2961,27 +2966,27 @@ class UiBuilderMixin:
         self.status_bar = _TransientStatusBar()
         self.setStatusBar(self.status_bar)
         self.status_bar.setFixedHeight(28)
-        self.status_bar.setStyleSheet("""
+        self.status_bar.setStyleSheet(theme.qss("""
             QStatusBar {
                 background-color: #0d0d14;
-                color: #e0e0e0;
+                color: @text-1;
                 font-size: 13px;
                 font-weight: bold;
                 padding: 0 10px;
             }
             QStatusBar::item { border: none; }
-        """)
+        """))
         self.status_bar.showMessage(_tr("Bereit"))
 
         self.loading_bar = QProgressBar()
         self.loading_bar.setRange(0, 0)  # indeterminate
         self.loading_bar.setFixedSize(120, 12)
-        self.loading_bar.setStyleSheet("""
+        self.loading_bar.setStyleSheet(theme.qss("""
             QProgressBar {
                 background: #1a1a2e; border: 1px solid #2a2a4a;
                 border-radius: 3px;
             }
-            QProgressBar::chunk { background: #0078d4; border-radius: 3px; }
-        """)
+            QProgressBar::chunk { background: @accent; border-radius: 3px; }
+        """))
         self.loading_bar.hide()
         self.status_bar.addPermanentWidget(self.loading_bar)

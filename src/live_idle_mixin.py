@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from xtream_api import LiveStream
 from ui_builder import _pi
 from i18n import _tr
+import theme
 
 _MAX_UPCOMING = 6
 _MAX_RECENT = 6
@@ -36,7 +37,7 @@ class LiveIdleMixin:
     def _create_live_idle_panel(self) -> QWidget:
         panel = _IdlePanel()
         panel.setObjectName("liveIdlePanel")
-        panel.setStyleSheet("""
+        panel.setStyleSheet(theme.qss("""
             #liveIdlePanel {
                 background: qradialgradient(cx:0.5, cy:0.45, radius:0.8, fx:0.5, fy:0.45,
                     stop:0 #17173a, stop:1 #0a0a16);
@@ -45,27 +46,27 @@ class LiveIdleMixin:
             QLabel { background: transparent; }
             QPushButton#idleResumeBtn {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #0078d4, stop:1 #4a3ad0);
+                    stop:0 @accent, stop:1 #4a3ad0);
                 color: white; border: none; border-radius: 10px; font-weight: 600;
             }
             QPushButton#idleResumeBtn:hover {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #1a8ae4, stop:1 #5a4ae0);
+                    stop:0 @accent-hover, stop:1 #5a4ae0);
             }
             QProgressBar {
                 background: rgba(255, 255, 255, 25); border: none; border-radius: 2px;
             }
-            QProgressBar::chunk { background: #e8691a; border-radius: 2px; }
+            QProgressBar::chunk { background: @live; border-radius: 2px; }
             QToolButton#idleRecentTile {
                 background: rgba(255, 255, 255, 6);
                 border: 1px solid rgba(255, 255, 255, 10);
-                border-radius: 12px; color: #ccc;
+                border-radius: 12px; color: @text-1;
             }
             QToolButton#idleRecentTile:hover {
                 background: rgba(255, 255, 255, 16);
-                border: 1px solid rgba(0, 120, 212, 120); color: white;
+                border: 1px solid @accent/120; color: white;
             }
-        """)
+        """))
         panel.resized.connect(self._layout_live_idle_panel)
 
         outer = QVBoxLayout(panel)
@@ -339,20 +340,20 @@ class LiveIdleMixin:
         self.idle_caption.setStyleSheet(
             f"color: #8a8ab0; font-size: {px(11)}; font-weight: 600; letter-spacing: 2px;")
         self.idle_title.setStyleSheet(f"color: white; font-size: {px(26)}; font-weight: bold;")
-        self.idle_epg_now.setStyleSheet(f"color: #ddd; font-size: {px(15)};")
+        self.idle_epg_now.setStyleSheet(theme.qss(f"color: @text-1; font-size: {px(15)};"))
         for lbl in (self.idle_epg_start, self.idle_epg_stop):
-            lbl.setStyleSheet(f"color: #888; font-size: {px(12)};")
+            lbl.setStyleSheet(theme.qss(f"color: @text-3; font-size: {px(12)};"))
         self.idle_epg_progress.setFixedHeight(max(3, round(4 * s)))
         for _, t, name in self._idle_upcoming_rows:
             t.setFixedWidth(round(52 * s))
-            t.setStyleSheet(f"color: #777; font-size: {px(13)};")
-            name.setStyleSheet(f"color: #999; font-size: {px(13)};")
+            t.setStyleSheet(theme.qss(f"color: @text-3; font-size: {px(13)};"))
+            name.setStyleSheet(theme.qss(f"color: @text-2; font-size: {px(13)};"))
         self.idle_resume_btn.setStyleSheet(
             f"padding: {px(10)} {px(28)}; font-size: {px(15)};")
         icon = round(16 * s)
         self.idle_resume_btn.setIcon(_pi("play.svg", icon))
         self.idle_resume_btn.setIconSize(QSize(icon, icon))
-        self.idle_hint.setStyleSheet(f"color: #8a8aa0; font-size: {px(12)};")
+        self.idle_hint.setStyleSheet(theme.qss(f"color: @text-3; font-size: {px(12)};"))
         self.idle_recent_caption.setStyleSheet(
             f"color: #8a8ab0; font-size: {px(11)}; font-weight: 600; letter-spacing: 2px;")
         self._idle_recent_row.setSpacing(round(12 * s))
