@@ -22,7 +22,10 @@ from backdrop_widget import BackdropHero
 from i18n import _tr
 from category_panel import CategoryPanel
 from channel_row_delegate import ChannelRowDelegate
-from layout_constants import CATEGORY_PANEL_WIDTH, HEADER_BAND_HEIGHT, HEADER_BAND_QSS
+from layout_constants import (
+    CATEGORY_PANEL_WIDTH, HEADER_BAND_HEIGHT, HEADER_BAND_QSS,
+    SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH,
+)
 
 _ICONS_DIR = os.path.join(os.path.dirname(__file__), "assets", "icons")
 
@@ -222,6 +225,14 @@ class UiBuilderMixin:
                 color: white;
                 font-weight: bold;
             }
+            #sidebar[collapsed="true"] QPushButton {
+                text-align: center;
+                padding: 10px 0;
+            }
+            #sidebar[collapsed="true"] QPushButton:checked {
+                border-left: none;
+                padding: 10px 0;
+            }
             QComboBox {
                 padding: 6px 8px;
                 margin: 6px 10px;
@@ -257,6 +268,29 @@ class UiBuilderMixin:
         """)
         layout.addWidget(_accent)
 
+        # Ein-/Ausklappen. Unterkante auf Hoehe der gemeinsamen Kopfleiste.
+        self._sidebar_toggle_row = QWidget()
+        self._sidebar_toggle_row.setObjectName("sidebarToggleRow")
+        self._sidebar_toggle_row.setFixedHeight(HEADER_BAND_HEIGHT - 3)
+        self._sidebar_toggle_row.setAttribute(Qt.WA_StyledBackground, True)
+        self._sidebar_toggle_row.setStyleSheet(
+            "#sidebarToggleRow { border-bottom: 1px solid rgba(255, 255, 255, 10); }")
+        self._sidebar_toggle_layout = QHBoxLayout(self._sidebar_toggle_row)
+        self._sidebar_toggle_layout.setContentsMargins(12, 0, 12, 0)
+        self.sidebar_toggle_btn = QPushButton()
+        self.sidebar_toggle_btn.setObjectName("sidebarToggle")
+        self.sidebar_toggle_btn.setIconSize(QSize(18, 18))
+        self.sidebar_toggle_btn.setFixedSize(32, 30)
+        self.sidebar_toggle_btn.setCursor(Qt.PointingHandCursor)
+        self.sidebar_toggle_btn.setStyleSheet("""
+            QPushButton#sidebarToggle { padding: 0; margin: 0; border: none; border-radius: 6px; background: transparent; }
+            QPushButton#sidebarToggle:hover { background: rgba(255, 255, 255, 14); }
+        """)
+        self.sidebar_toggle_btn.clicked.connect(self._toggle_sidebar)
+        self._sidebar_toggle_layout.addWidget(self.sidebar_toggle_btn)
+        self._sidebar_toggle_layout.addStretch()
+        layout.addWidget(self._sidebar_toggle_row)
+
         # Account-Auswahl
         self.account_combo = QComboBox()
         self.account_combo.currentIndexChanged.connect(self._on_account_changed)
@@ -264,21 +298,20 @@ class UiBuilderMixin:
 
         # Suchfeld (immer sichtbar, oben)
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText(_tr("🔍 Suche…"))
+        self.search_input.setPlaceholderText(_tr("Suche…"))
+        # Gleiches Lucide-Icon und gleicher Feldstil wie die Kategorie-Suche
+        self.search_input.addAction(_svg_icon("search.svg", 14), QLineEdit.LeadingPosition)
         self.search_input.setClearButtonEnabled(True)
         self.search_input.setStyleSheet("""
             QLineEdit {
-                padding: 7px 10px;
-                background: rgba(255, 255, 255, 5);
+                padding: 6px 6px;
+                background: rgba(255, 255, 255, 8);
                 border: 1px solid rgba(255, 255, 255, 10);
                 border-radius: 8px;
-                color: white;
-                font-size: 12px;
+                color: #ededf2;
+                font-size: 13px;
             }
-            QLineEdit:focus {
-                border-color: rgba(0, 120, 212, 180);
-                background: rgba(0, 120, 212, 8);
-            }
+            QLineEdit:focus { border-color: #0078d4; }
         """)
         self.search_input.returnPressed.connect(self._execute_search)
         self.search_input.textChanged.connect(self._on_search_text_changed)
@@ -288,6 +321,16 @@ class UiBuilderMixin:
         _sw_layout.setSpacing(0)
         _sw_layout.addWidget(self.search_input)
         layout.addWidget(_search_wrapper)
+        self._sidebar_search_wrapper = _search_wrapper
+
+        # Eingeklappt: Lupe statt Suchfeld (klappt zum Tippen voruebergehend auf)
+        self._sidebar_search_btn = QPushButton()
+        self._sidebar_search_btn.setIcon(_svg_icon("search.svg", 16))
+        self._sidebar_search_btn.setIconSize(QSize(16, 16))
+        self._sidebar_search_btn.setToolTip(_tr("Suche"))
+        self._sidebar_search_btn.clicked.connect(self._focus_sidebar_search)
+        self._sidebar_search_btn.hide()
+        layout.addWidget(self._sidebar_search_btn)
 
         # Such-Filter-Chips (nur im Suchmodus sichtbar)
         self.search_filter_row = QWidget()
@@ -344,8 +387,11 @@ class UiBuilderMixin:
             line.setStyleSheet("background-color: rgba(255,255,255,6); margin: 0 10px;")
             return line
 
+        self._sidebar_section_labels = []
+
         def _section_label(text):
             lbl = QLabel(text)
+            self._sidebar_section_labels.append(lbl)
             lbl.setStyleSheet("""
                 QLabel {
                     color: #8a8aa0;
@@ -489,6 +535,7 @@ class UiBuilderMixin:
         # Versions-Label unten links
         from version import __version__
         _version_label = QLabel(f"v{__version__}")
+        self._sidebar_version_label = _version_label
         _version_label.setAlignment(Qt.AlignCenter)
         _version_label.setStyleSheet("""
             QLabel {
@@ -499,7 +546,118 @@ class UiBuilderMixin:
         """)
         layout.addWidget(_version_label)
 
+        # Buttons mit Text + Icon (fuer die eingeklappte Darstellung)
+        self._sidebar_nav = [
+            (self.btn_live, _tr("Live TV"), "tv.svg"),
+            (self.btn_vod, _tr("Filme"), "film.svg"),
+            (self.btn_series, _tr("Serien"), "layers.svg"),
+            (self.btn_favorites, _tr("Favoriten"), "star.svg"),
+            (self.btn_history, _tr("Verlauf"), "clock.svg"),
+            (self.btn_recordings, _tr("Aufnahmen"), "record.svg"),
+            (self.btn_epg_search, _tr("Programm-Suche"), "calendar.svg"),
+            (self.btn_refresh, _tr("Aktualisieren"), "refresh.svg"),
+            (self.btn_settings, _tr("Einstellungen"), "settings.svg"),
+        ]
+        self._sidebar_own_qss = {
+            b: b.styleSheet() for b in (self.btn_settings, self.btn_update)
+        }
+        self._sidebar_collapsed = False
         return sidebar
+
+    # ── Sidebar ein-/ausklappen ──────────────────────────────
+
+    def _apply_sidebar_collapsed(self, collapsed: bool):
+        """Schaltet zwischen voller Sidebar (Text) und Icon-Leiste um."""
+        self._sidebar_collapsed = collapsed
+        sb = self.sidebar
+        sb.setFixedWidth(SIDEBAR_COLLAPSED_WIDTH if collapsed else SIDEBAR_WIDTH)
+        sb.setProperty("collapsed", "true" if collapsed else "false")
+
+        for w in (self.account_combo, self._sidebar_search_wrapper, self._sidebar_version_label,
+                  *self._sidebar_section_labels):
+            w.setVisible(not collapsed)
+        self._sidebar_search_btn.setVisible(collapsed)
+        if collapsed:
+            self.search_filter_row.hide()
+        elif self.current_mode == "search":
+            self.search_filter_row.show()
+
+        for btn, text, icon in self._sidebar_nav:
+            btn.setText("" if collapsed else text)
+            btn.setToolTip(text if collapsed else "")
+            # Eingeklappt ohne den Text-Abstand rechts am Icon, sonst sitzt es schief
+            btn.setIcon(_svg_icon(icon, 16) if collapsed else _si(icon))
+            btn.setIconSize(QSize(16, 16) if collapsed else QSize(22, 16))
+
+        # Buttons mit eigenem Stylesheet (das hat Vorrang vor dem der Sidebar)
+        for btn, qss in self._sidebar_own_qss.items():
+            if collapsed:
+                qss = qss.replace("text-align: left;", "text-align: center;") \
+                         .replace("padding: 10px 16px;", "padding: 10px 0;")
+            btn.setStyleSheet(qss)
+        if collapsed:
+            if self.btn_update.text() != "\u2191":
+                self._sidebar_update_text = self.btn_update.text()
+            self.btn_update.setToolTip(getattr(self, "_sidebar_update_text", ""))
+            self.btn_update.setText("\u2191")
+        elif getattr(self, "_sidebar_update_text", ""):
+            self.btn_update.setText(self._sidebar_update_text)
+
+        m = (16, 0, 16, 0) if collapsed else (12, 0, 12, 0)
+        self._sidebar_toggle_layout.setContentsMargins(*m)
+        # Icon zeigt die Richtung der Aktion (Pfeil raus/rein)
+        self.sidebar_toggle_btn.setIcon(
+            _svg_icon("panel-left-open.svg" if collapsed else "panel-left-close.svg", 18))
+        self.sidebar_toggle_btn.setToolTip(
+            _tr("Seitenleiste ausklappen (Strg+B)") if collapsed
+            else _tr("Seitenleiste einklappen (Strg+B)"))
+
+        # Property-Selektoren neu auswerten
+        for w in [sb, *sb.findChildren(QWidget)]:
+            w.style().unpolish(w)
+            w.style().polish(w)
+
+    def _toggle_sidebar(self):
+        collapsed = not self._sidebar_collapsed
+        self.app_settings.set("sidebar_collapsed", collapsed)
+        self._apply_sidebar_collapsed(collapsed)
+
+    def _focus_sidebar_search(self):
+        """Suche braucht das Textfeld: eingeklappte Sidebar voruebergehend aufklappen."""
+        if self._sidebar_collapsed:
+            self._apply_sidebar_collapsed(False)
+        self.content_stack.setCurrentWidget(self.main_page)
+        self.search_input.setFocus()
+        self.search_input.selectAll()
+
+    def _setup_navigation_shortcuts(self):
+        """Strg+B: Seitenleiste ein/aus. Strg+K: Kategorie suchen."""
+        from PySide6.QtGui import QShortcut, QKeySequence
+        self._nav_shortcuts = []
+        for seq, handler in (("Ctrl+B", self._toggle_sidebar),
+                             ("Ctrl+K", self._focus_category_search)):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.activated.connect(handler)
+            self._nav_shortcuts.append(sc)
+
+    def _focus_category_search(self):
+        """Spalte: Suchfeld fokussieren. Dropdown: oeffnen (Suchfeld hat Fokus)."""
+        if self.current_mode not in ("live", "vod", "series") or not self._category_items:
+            return
+        if self.content_stack.currentWidget() is not self.main_page:
+            return
+        if self.channel_stack.currentIndex() != 0:
+            return  # Film-/Serien-Detailseite offen
+        if self._category_panel_docked:
+            self.category_panel.open_for_input()
+        else:
+            self._open_category_overlay()
+
+    def _restore_sidebar_state(self):
+        """Gespeicherten Zustand wiederherstellen (nach Verlassen der Suche)."""
+        want = bool(self.app_settings.get("sidebar_collapsed", False))
+        if want != self._sidebar_collapsed:
+            self._apply_sidebar_collapsed(want)
 
     def _create_settings_page(self) -> QWidget:
         page = QWidget()
@@ -1030,7 +1188,6 @@ class UiBuilderMixin:
         self.category_panel.setFixedWidth(CATEGORY_PANEL_WIDTH)
         self.category_panel.category_chosen.connect(self._on_category_chosen)
         self.category_panel.manage_requested.connect(self._show_manage_categories_dialog)
-        self.category_panel.dock_toggle_requested.connect(self._toggle_category_panel_dock)
         self.category_panel.dismissed.connect(self._close_category_list)
         self.category_panel.hide()
         self._category_panel_docked = False

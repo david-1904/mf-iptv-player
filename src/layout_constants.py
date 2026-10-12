@@ -6,6 +6,10 @@ dupliziert waren, leben hier, damit Anpassungen fuer unterschiedliche
 Bildschirmgroessen/DPI-Einstellungen nur an einer Stelle noetig sind.
 """
 
+# Sidebar: aufgeklappt mit Text, eingeklappt nur Icons (Nutzerwahl, gespeichert)
+SIDEBAR_WIDTH = 220
+SIDEBAR_COLLAPSED_WIDTH = 64
+
 # Gemeinsame Kopfleiste ueber Kategorie-Panel, Senderliste und Player
 HEADER_BAND_HEIGHT = 40
 HEADER_BAND_QSS = "background: rgba(8, 8, 20, 215); border: none; border-bottom: 1px solid rgba(255, 255, 255, 10);"
@@ -26,6 +30,7 @@ CATEGORY_PANEL_WIDTH_RATIO = 0.12           # Anteil an der Hauptseiten-Breite
 CATEGORY_PANEL_OVERLAY_MAX_WIDTH = 320
 CATEGORY_PANEL_DOCK_MIN_WIDTH_LIVE = 1400   # Live: Spalte + Senderliste + Player
 CATEGORY_PANEL_DOCK_MIN_WIDTH_GRID = 900    # Filme/Serien: Spalte + Poster-Grid
+CATEGORY_PANEL_DOCK_HYSTERESIS = 40         # Loesen erst 40px unter der Schwelle
 
 # VOD/Serien-Grid
 GRID_MIN_CELL_WIDTH = 180

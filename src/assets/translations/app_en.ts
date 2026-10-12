@@ -134,10 +134,6 @@
       <translation>Loading…</translation>
     </message>
     <message>
-      <source>Zu wenig Platz für eine feste Kategorie-Spalte – Fenster vergrößern</source>
-      <translation>Not enough room for a fixed category column – enlarge the window</translation>
-    </message>
-    <message>
       <source>Kategorie wählen</source>
       <translation>Choose category</translation>
     </message>
@@ -192,14 +188,6 @@
     <message>
       <source>Keine Treffer</source>
       <translation>No results</translation>
-    </message>
-    <message>
-      <source>Kategorien einklappen</source>
-      <translation>Collapse categories</translation>
-    </message>
-    <message>
-      <source>Kategorien als Spalte anheften</source>
-      <translation>Pin categories as a column</translation>
     </message>
     <message>
       <source>▶  Abspielen</source>
@@ -342,6 +330,22 @@
     <message>
       <source>Lade Programmdaten… {}/{}</source>
       <translation>Loading program data… {}/{}</translation>
+    </message>
+    <message>
+      <source>Lade Programmdaten… {:.0f} / {:.0f} MB</source>
+      <translation>Loading programme data… {:.0f} / {:.0f} MB</translation>
+    </message>
+    <message>
+      <source>Lade Programmdaten… {:.0f} MB</source>
+      <translation>Loading programme data… {:.0f} MB</translation>
+    </message>
+    <message>
+      <source>Lade Programmdaten…</source>
+      <translation>Loading programme data…</translation>
+    </message>
+    <message>
+      <source>Ordne Programmdaten zu…</source>
+      <translation>Matching programme data…</translation>
     </message>
     <message>
       <source>EPG wird neu geladen…</source>
@@ -730,8 +734,12 @@
       <translation>{} tracks</translation>
     </message>
     <message>
-      <source>🔍 Suche…</source>
-      <translation>🔍 Search…</translation>
+      <source>Suche…</source>
+      <translation>Search…</translation>
+    </message>
+    <message>
+      <source>Suche</source>
+      <translation>Search</translation>
     </message>
     <message>
       <source>Alle</source>
@@ -784,6 +792,14 @@
     <message>
       <source>Update verfügbar</source>
       <translation>Update available</translation>
+    </message>
+    <message>
+      <source>Seitenleiste ausklappen (Strg+B)</source>
+      <translation>Expand sidebar (Ctrl+B)</translation>
+    </message>
+    <message>
+      <source>Seitenleiste einklappen (Strg+B)</source>
+      <translation>Collapse sidebar (Ctrl+B)</translation>
     </message>
     <message>
       <source>Schließen</source>

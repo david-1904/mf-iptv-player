@@ -50,6 +50,13 @@ class XtreamCredentials:
         server = self.server.rstrip('/')
         return f"{server}/player_api.php"
 
+    @property
+    def xmltv_url(self) -> str:
+        """Komplettes EPG aller Sender als eine XMLTV-Datei."""
+        from urllib.parse import quote
+        server = self.server.rstrip('/')
+        return f"{server}/xmltv.php?username={quote(self.username)}&password={quote(self.password)}"
+
     def stream_url(self, stream_id: int, extension: str = "ts") -> str:
         server = self.server.rstrip('/')
         return f"{server}/live/{self.username}/{self.password}/{stream_id}.{extension}"

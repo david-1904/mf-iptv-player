@@ -22,6 +22,7 @@ from layout_constants import (
     CATEGORY_PANEL_WIDTH, CATEGORY_PANEL_MAX_WIDTH, CATEGORY_PANEL_WIDTH_RATIO,
     CATEGORY_PANEL_OVERLAY_MAX_WIDTH,
     CATEGORY_PANEL_DOCK_MIN_WIDTH_LIVE, CATEGORY_PANEL_DOCK_MIN_WIDTH_GRID,
+    CATEGORY_PANEL_DOCK_HYSTERESIS,
 )
 from channel_row_delegate import CHANNEL_ROW_CHROME_WIDTH, LOGO_SIZE, channel_name_font
 
@@ -61,6 +62,13 @@ class CategoriesMixin:
     def _switch_mode(self, mode: str):
         if mode == "search" and self.current_mode != "search":
             self._last_mode_before_search = self.current_mode
+        if mode != "search":
+            # Fuer die Suche ggf. voruebergehend aufgeklappte Sidebar zurueck
+            self._restore_sidebar_state()
+        # Navigation aus den Einstellungen heraus: Hauptseite wieder nach vorn
+        # (sonst wechselt der Modus nur unsichtbar im Hintergrund)
+        if self.api is not None and self.content_stack.currentWidget() is not self.main_page:
+            self.content_stack.setCurrentWidget(self.main_page)
         self.current_mode = mode
         # Session-Modus merken
         if mode in ("live", "vod", "series"):
@@ -278,9 +286,11 @@ class CategoriesMixin:
         mode = self.current_mode
         if mode not in ("live", "vod", "series"):
             return False
-        if self.app_settings.get("category_panel_collapsed", False):
-            return False
+        # Rein nach verfuegbarer Breite (kein eigener Schalter). Eingeklappte
+        # Sidebar macht die Hauptseite breiter und kann die Spalte so einblenden.
         min_w = CATEGORY_PANEL_DOCK_MIN_WIDTH_LIVE if mode == "live" else CATEGORY_PANEL_DOCK_MIN_WIDTH_GRID
+        if self._category_panel_docked:
+            min_w -= CATEGORY_PANEL_DOCK_HYSTERESIS  # nicht flackern beim Ziehen
         return self.main_page.width() >= min_w
 
     def _category_panel_width(self) -> int:
@@ -347,19 +357,6 @@ class CategoriesMixin:
             from ui_builder import _svg_icon
             icon = self._category_btn_icon_cache = _svg_icon("list.svg", 16, right_pad=8)
         return icon
-
-    def _toggle_category_panel_dock(self):
-        """Button im Panel: Spalte dauerhaft einklappen bzw. wieder anheften."""
-        if self._category_panel_docked:
-            self.app_settings.set("category_panel_collapsed", True)
-            self._update_category_panel_mode()
-            return
-        self._close_category_list()
-        self.app_settings.set("category_panel_collapsed", False)
-        self._update_category_panel_mode()
-        if not self._category_panel_docked:
-            self.status_bar.showMessage(
-                _tr("Zu wenig Platz für eine feste Kategorie-Spalte – Fenster vergrößern"))
 
     def _position_category_overlay(self):
         nav = self.channel_nav_widget

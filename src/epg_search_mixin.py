@@ -184,6 +184,18 @@ class EpgSearchMixin:
                     self._epg_search_finish(gen)
                     return
 
+        # Xtream: komplettes Programm als EINE Datei (xmltv.php) statt einer
+        # Anfrage pro Sender - bei tausenden Sendern um Groessenordnungen schneller
+        from xtream_api import XtreamAPI
+        if isinstance(self.api, XtreamAPI):
+            missing = [s for s in streams if s.stream_id not in self._epg_cache]
+            if missing and await self._epg_search_load_bulk(missing, gen):
+                if self._epg_search_generation == gen:
+                    self._epg_search_finish(gen)
+                return
+            if self._epg_search_generation != gen:
+                return
+
         # Externen XMLTV-EPG nutzen (nur für M3U — Xtream hat korrektes Matching via stream_id)
         from m3u_provider import M3uProvider
         xmltv = getattr(self, '_xmltv_epg', None)
@@ -240,6 +252,55 @@ class EpgSearchMixin:
 
         if self._epg_search_generation == gen:
             self._epg_search_finish(gen)
+
+    async def _epg_search_load_bulk(self, streams, gen) -> bool:
+        """Laedt xmltv.php des Anbieters und verteilt es ueber die EPG-Kennung auf
+        die Sender. True = fertig; False = Fallback auf Einzelabfragen (fuer die
+        dann noch fehlenden Sender)."""
+        from xmltv_epg import XmltvEpg
+        from xtream_api import dedupe_epg
+
+        def _progress(done, total):
+            if self._epg_search_generation != gen:
+                return
+            mb = done / 1_048_576
+            if total:
+                self.epg_search_progress.setMaximum(max(1, total // 1024))
+                self.epg_search_progress.setValue(done // 1024)
+                self._epg_search_set_status(
+                    _tr("Lade Programmdaten… {:.0f} / {:.0f} MB").format(mb, total / 1_048_576))
+            else:
+                self.epg_search_progress.setMaximum(0)  # unbestimmt
+                self._epg_search_set_status(_tr("Lade Programmdaten… {:.0f} MB").format(mb))
+
+        self._epg_search_set_status(_tr("Lade Programmdaten…"))
+        xml = XmltvEpg()
+        try:
+            await xml.fetch(self.api.creds.xmltv_url, progress=_progress)
+        except Exception:
+            return False
+        if self._epg_search_generation != gen or not xml.channel_count:
+            return False
+
+        self._epg_search_set_status(_tr("Ordne Programmdaten zu…"))
+        covered = 0
+        with_id = 0
+        for s in streams:
+            tvg = s.epg_channel_id
+            if not tvg:
+                continue
+            with_id += 1
+            entries = xml.get_short_epg(tvg, limit=30)
+            if entries:
+                self._epg_cache[s.stream_id] = dedupe_epg(entries)
+                covered += 1
+        # Sender ohne Treffer haben in aller Regel gar kein EPG. Nur wenn die Datei
+        # offensichtlich unvollstaendig ist, die Luecken einzeln nachladen.
+        if with_id and covered / with_id < 0.5:
+            return False
+        for s in streams:
+            self._epg_cache.setdefault(s.stream_id, [])
+        return True
 
     def _epg_search_force_reload(self):
         """Löscht Cache und lädt EPG neu von der API."""

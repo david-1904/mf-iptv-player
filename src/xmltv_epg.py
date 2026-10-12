@@ -1,7 +1,9 @@
 """
 XMLTV EPG-Parser — lädt und parst externen EPG-Feed (XML oder .gz)
 """
+import asyncio
 import gzip
+import io
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -11,7 +13,9 @@ import aiohttp
 from xtream_api import EpgEntry
 
 
-_FETCH_TIMEOUT = aiohttp.ClientTimeout(total=60)
+# Kein Gesamt-Timeout: grosse Feeds brauchen bei langsamer Leitung laenger.
+# Abbruch nur, wenn die Verbindung haengt.
+_FETCH_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=20, sock_read=60)
 # Einträge die mehr als 3 Stunden in der Vergangenheit enden werden verworfen
 _PAST_CUTOFF_SECS = 3 * 3600
 
@@ -29,6 +33,38 @@ def _parse_xmltv_ts(ts_str: str) -> int:
         return 0
 
 
+def _decode_and_parse(url: str, raw: bytes) -> dict[str, list[EpgEntry]]:
+    """Gzip erkennen und streamend parsen (laeuft im Worker-Thread)."""
+    if url.split("?")[0].endswith(".gz") or raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    return _parse_xml(raw)
+
+
+def _parse_xml(data: bytes) -> dict[str, list[EpgEntry]]:
+    """iterparse + clear(): grosse Feeds landen nicht komplett als Baum im Speicher."""
+    result: dict[str, list[EpgEntry]] = {}
+    cutoff = time.time() - _PAST_CUTOFF_SECS
+    for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
+        if el.tag != "programme":
+            if el.tag == "channel":
+                el.clear()
+            continue
+        ch_id = el.get("channel", "")
+        start = _parse_xmltv_ts(el.get("start", ""))
+        stop = _parse_xmltv_ts(el.get("stop", ""))
+        if ch_id and start and stop and stop >= cutoff:
+            title = el.findtext("title") or ""
+            desc = el.findtext("desc") or ""
+            result.setdefault(ch_id, []).append(
+                EpgEntry(title=title, start_timestamp=start,
+                         stop_timestamp=stop, description=desc)
+            )
+        el.clear()
+    for entries in result.values():
+        entries.sort(key=lambda e: e.start_timestamp)
+    return result
+
+
 class XmltvEpg:
     """Lädt und parst einen XMLTV-EPG-Feed. Lookup nach channel-id (tvg-id)."""
 
@@ -37,49 +73,34 @@ class XmltvEpg:
         self.loaded: bool = False
         self.channel_count: int = 0
 
-    async def fetch(self, url: str) -> None:
-        """Lädt den XMLTV-Feed von url und parst ihn. Wirft bei Fehler eine Exception."""
+    async def fetch(self, url: str, progress=None) -> None:
+        """Lädt den XMLTV-Feed von url und parst ihn. Wirft bei Fehler eine Exception.
+
+        progress(geladen_bytes, gesamt_bytes_oder_0) wird waehrend des Downloads
+        aufgerufen. Entpacken und Parsen laufen in einem Worker-Thread, damit die
+        Oberflaeche bei grossen Feeds (Xtream xmltv.php: oft 20-100 MB) nicht haengt.
+        """
         self.loaded = False
         self._data = {}
 
+        chunks = []
         async with aiohttp.ClientSession(timeout=_FETCH_TIMEOUT) as session:
             async with session.get(url) as resp:
                 resp.raise_for_status()
-                raw = await resp.read()
+                total = resp.content_length or 0
+                done = 0
+                async for chunk in resp.content.iter_chunked(256 * 1024):
+                    chunks.append(chunk)
+                    done += len(chunk)
+                    if progress:
+                        progress(done, total)
+        raw = b"".join(chunks)
+        del chunks
 
-        # Gzip automatisch erkennen (URL-Endung oder Magic Bytes)
-        if url.rstrip("?").endswith(".gz") or raw[:2] == b"\x1f\x8b":
-            raw = gzip.decompress(raw)
-
-        self._parse_xml(raw)
+        loop = asyncio.get_running_loop()
+        self._data = await loop.run_in_executor(None, _decode_and_parse, url, raw)
         self.channel_count = len(self._data)
         self.loaded = True
-
-    def _parse_xml(self, data: bytes) -> None:
-        root = ET.fromstring(data)
-        cutoff = time.time() - _PAST_CUTOFF_SECS
-
-        for programme in root.iter("programme"):
-            ch_id = programme.get("channel", "")
-            start = _parse_xmltv_ts(programme.get("start", ""))
-            stop = _parse_xmltv_ts(programme.get("stop", ""))
-            if not ch_id or not start or not stop:
-                continue
-            if stop < cutoff:
-                continue
-
-            title_el = programme.find("title")
-            title = (title_el.text or "") if title_el is not None else ""
-            desc_el = programme.find("desc")
-            desc = (desc_el.text or "") if desc_el is not None else ""
-
-            self._data.setdefault(ch_id, []).append(
-                EpgEntry(title=title, start_timestamp=start,
-                         stop_timestamp=stop, description=desc)
-            )
-
-        for entries in self._data.values():
-            entries.sort(key=lambda e: e.start_timestamp)
 
     def get_short_epg(self, channel_id: str, limit: int = 8) -> list[EpgEntry]:
         """Gibt bis zu `limit` Einträge ab dem aktuell laufenden zurück."""

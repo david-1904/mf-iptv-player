@@ -155,6 +155,7 @@ class MainWindow(
         self._init_channel_rows()
         self._setup_statusbar()
         self._setup_playback_shortcuts()
+        self._setup_navigation_shortcuts()
         self._load_initial_account()
         self.showMaximized()
 
@@ -172,7 +173,6 @@ class MainWindow(
 
         # Linke Sidebar (feste Breite)
         self.sidebar = self._create_sidebar()
-        self.sidebar.setFixedWidth(220)
         main_layout.addWidget(self.sidebar)
 
         # Rechter Content-Bereich
@@ -182,6 +182,7 @@ class MainWindow(
         # Seiten erstellen
         self.settings_page = self._create_settings_page()
         self.main_page = self._create_main_page()
+        self._apply_sidebar_collapsed(bool(self.app_settings.get("sidebar_collapsed", False)))
 
         self.content_stack.addWidget(self.settings_page)
         self.content_stack.addWidget(self.main_page)
@@ -285,9 +286,7 @@ class MainWindow(
         elif event.key() == Qt.Key_Escape and self._player_maximized:
             self._toggle_player_maximized()
         elif event.key() == Qt.Key_F and event.modifiers() == Qt.ControlModifier:
-            self.content_stack.setCurrentWidget(self.main_page)
-            self.search_input.setFocus()
-            self.search_input.selectAll()
+            self._focus_sidebar_search()
         else:
             super().keyPressEvent(event)
 
@@ -362,6 +361,8 @@ class MainWindow(
         self.btn_update.setText(_tr("Update v{}").format(info.version))
         self.btn_update.clicked.connect(self._show_update_dialog)
         self.btn_update.show()
+        if self._sidebar_collapsed:
+            self._apply_sidebar_collapsed(True)  # Text -> kompakter Pfeil
 
     def _show_update_dialog(self):
         info = self._update_release_info

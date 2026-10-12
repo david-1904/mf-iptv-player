@@ -81,7 +81,6 @@ class CategoryPanel(QFrame):
 
     category_chosen = Signal(int)     # Index in den Kategorie-Items des Mixins
     manage_requested = Signal()
-    dock_toggle_requested = Signal()  # Andocken/Einklappen umschalten
     dismissed = Signal()              # Esc im Overlay
 
     def __init__(self, parent=None):
@@ -96,7 +95,7 @@ class CategoryPanel(QFrame):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
 
-        # Kopfzeile: Titel + Andocken/Einklappen (gleiche Hoehe wie die Koepfe
+        # Kopfzeile: Titel (gleiche Hoehe wie die Koepfe
         # von Senderliste und Player -> durchgehende Leiste)
         head_w = QWidget()
         head_w.setObjectName("categoryPanelHead")
@@ -110,17 +109,6 @@ class CategoryPanel(QFrame):
                             "letter-spacing: 1px; background: transparent; border: none;")
         head.addWidget(title)
         head.addStretch()
-        self._dock_btn = QPushButton()
-        self._dock_btn.setIcon(_svg_icon("panel-left.svg", 16))
-        self._dock_btn.setIconSize(QSize(16, 16))
-        self._dock_btn.setFixedSize(28, 28)
-        self._dock_btn.setCursor(Qt.PointingHandCursor)
-        self._dock_btn.setStyleSheet("""
-            QPushButton { background: transparent; border: none; border-radius: 6px; }
-            QPushButton:hover { background: rgba(255, 255, 255, 14); }
-        """)
-        self._dock_btn.clicked.connect(self.dock_toggle_requested)
-        head.addWidget(self._dock_btn)
         lay.addWidget(head_w)
 
         # Suchfeld
@@ -211,8 +199,6 @@ class CategoryPanel(QFrame):
     def set_docked(self, docked: bool):
         self._docked = docked
         self._apply_frame_style()
-        self._dock_btn.setToolTip(_tr("Kategorien einklappen") if docked
-                                  else _tr("Kategorien als Spalte anheften"))
 
     # ── Daten ────────────────────────────────────────────────
 
