@@ -5,7 +5,7 @@ import asyncio
 import aiohttp
 
 from PySide6.QtWidgets import (
-    QListWidget, QListWidgetItem, QMenu, QAbstractItemView,
+    QListWidget, QListWidgetItem, QAbstractItemView,
     QScroller, QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QScrollArea, QWidget, QCheckBox
 )
@@ -19,7 +19,11 @@ from layout_constants import (
     LIVE_CHANNEL_AREA_MIN_WIDTH, LIVE_CHANNEL_AREA_CONTENT_MAX_WIDTH,
     GRID_MIN_CELL_WIDTH, GRID_TARGET_CELL_WIDTH, GRID_POSTER_ASPECT_RATIO,
     GRID_TITLE_AREA_HEIGHT, GRID_CELL_HORIZONTAL_PADDING,
+    CATEGORY_PANEL_WIDTH, CATEGORY_PANEL_MAX_WIDTH, CATEGORY_PANEL_WIDTH_RATIO,
+    CATEGORY_PANEL_OVERLAY_MAX_WIDTH,
+    CATEGORY_PANEL_DOCK_MIN_WIDTH_LIVE, CATEGORY_PANEL_DOCK_MIN_WIDTH_GRID,
 )
+from channel_row_delegate import CHANNEL_ROW_CHROME_WIDTH, LOGO_SIZE, channel_name_font
 
 
 class CategoriesMixin:
@@ -82,10 +86,8 @@ class CategoriesMixin:
         self.btn_recordings.setChecked(mode == "recordings")
         self.btn_epg_search.setChecked(mode == "epg_search")
 
-        # Kategorie nur bei Live/VOD/Serien anzeigen
-        self.category_row.setVisible(mode in ("live", "vod", "series"))
-        if mode not in ("live", "vod", "series"):
-            self.category_list.hide()
+        # Kategorie-Panel/-Kopf nur bei Live/VOD/Serien
+        self._update_category_panel_mode()
 
         # Favoriten-Filter nur im Favoriten-Modus
         self.fav_filter_row.setVisible(mode == "favorites")
@@ -179,12 +181,8 @@ class CategoriesMixin:
         if not self.api:
             return
 
-        # Falls Kategorie-Dropdown offen war, korrekt schliessen
-        if self.category_list.isVisible():
-            self.category_list.hide()
-            self._hidden_cat_sep.hide()
-            self.manage_hidden_btn.hide()
-            self._epg_splitter.show()
+        # Falls das Kategorie-Overlay offen war, schliessen
+        self._close_category_list()
 
         self._show_loading(_tr("Lade Kategorien…"))
 
@@ -224,25 +222,17 @@ class CategoriesMixin:
                         break
 
             self._current_category_index = target_cat_idx if visible_cats else -1
-            self.category_list.clear()
-            for cat in visible_cats:
-                self.category_list.addItem(cat.category_name)
-            self.category_list.hide()
-
-            # Button nur im offenen Dropdown zeigen (has_hidden merken für _toggle)
-            has_hidden = len(self.hidden_categories_manager.get_hidden(account_name, self.current_mode)) > 0
-            self._has_hidden_categories = has_hidden
-            self.manage_hidden_btn.hide()
-            self._hidden_cat_sep.hide()
+            self.category_panel.set_items(
+                self._category_items, self._current_category_index,
+                self._category_counts_for(self.current_mode))
+            self._update_category_header()
+            asyncio.ensure_future(self._load_category_counts(self.current_mode))
 
             if visible_cats:
                 target_cat = visible_cats[target_cat_idx]
-                self.category_btn.setText(f"{target_cat.category_name}  \u25BE")
                 await self._load_items(target_cat.category_id)
                 if session:
                     self._restore_session_item(session)
-            else:
-                self.category_btn.setText(_tr("Keine Kategorien"))
 
             self._hide_loading()
         except Exception as e:
@@ -278,47 +268,192 @@ class CategoriesMixin:
         _, cat_id = self._category_items[self._current_category_index]
         asyncio.ensure_future(self._load_items(cat_id))
 
+    # ── Kategorie-Panel ──────────────────────────────────────
+
+    def _category_panel_dock_wanted(self) -> bool:
+        mode = self.current_mode
+        if mode not in ("live", "vod", "series"):
+            return False
+        if self.app_settings.get("category_panel_collapsed", False):
+            return False
+        min_w = CATEGORY_PANEL_DOCK_MIN_WIDTH_LIVE if mode == "live" else CATEGORY_PANEL_DOCK_MIN_WIDTH_GRID
+        return self.main_page.width() >= min_w
+
+    def _category_panel_width(self) -> int:
+        """Breite der angedockten Spalte: waechst mit dem Fenster (240-300px)."""
+        return max(CATEGORY_PANEL_WIDTH,
+                   min(CATEGORY_PANEL_MAX_WIDTH, int(self.main_page.width() * CATEGORY_PANEL_WIDTH_RATIO)))
+
+    def _category_panel_extra_width(self) -> int:
+        """Zusatzbreite der Live-Senderspalte fuer das angedockte Panel."""
+        if self._category_panel_docked and self.current_mode == "live":
+            return self._category_panel_width()
+        return 0
+
+    def _update_category_panel_mode(self):
+        """Andocken/Overlay je nach Modus, Fensterbreite und Nutzerwahl.
+        Wird auch bei jedem Resize aufgerufen (Breiten skalieren mit)."""
+        relevant = self.current_mode in ("live", "vod", "series")
+        docked = relevant and self._category_panel_dock_wanted()
+        panel = self.category_panel
+        state_changed = docked != self._category_panel_docked
+        width_changed = docked and panel.width() != self._category_panel_width()
+        if state_changed:
+            self._category_panel_docked = docked
+            if docked:
+                panel.setGraphicsEffect(None)
+                panel.search.clear()
+                self._nav_hbox.insertWidget(0, panel)
+            else:
+                self._nav_hbox.removeWidget(panel)
+                from PySide6.QtWidgets import QGraphicsDropShadowEffect
+                shadow = QGraphicsDropShadowEffect(panel)
+                shadow.setBlurRadius(32)
+                shadow.setOffset(6, 0)
+                shadow.setColor(QColor(0, 0, 0, 170))
+                panel.setGraphicsEffect(shadow)
+            panel.set_docked(docked)
+        if docked:
+            panel.setFixedWidth(self._category_panel_width())
+        # Live-Spalte: Panelbreite + mit dem Fenster wachsende Senderliste
+        if (self.current_mode == "live" and self.channel_area.isVisible()
+                and not self.channel_detail_panel.isVisible()
+                and (self.player_area.isVisible() or self.live_idle_panel.isVisible())
+                and not self._pip_mode):
+            w = self._live_channel_width()
+            if self.channel_area.width() != w:
+                self.channel_area.setFixedWidth(w)
+        if (state_changed or width_changed) and self.current_mode in ("vod", "series"):
+            QTimer.singleShot(0, self._update_grid_size)
+        panel.setVisible(docked)
+        # Kopf der Senderspalte bleibt immer stehen (Teil der Kopfleiste);
+        # angedockt ist er reine Anzeige, sonst oeffnet er das Overlay
+        self.category_row.setVisible(relevant)
+        btn = self.category_btn
+        btn.setProperty("docked", "true" if docked else "false")
+        btn.setCursor(Qt.ArrowCursor if docked else Qt.PointingHandCursor)
+        btn.setIcon(QIcon() if docked else self._category_btn_icon())
+        btn.style().unpolish(btn)
+        btn.style().polish(btn)
+        self._update_category_header()
+
+    def _category_btn_icon(self) -> QIcon:
+        icon = getattr(self, "_category_btn_icon_cache", None)
+        if icon is None:
+            from ui_builder import _svg_icon
+            icon = self._category_btn_icon_cache = _svg_icon("list.svg", 16, right_pad=8)
+        return icon
+
+    def _toggle_category_panel_dock(self):
+        """Button im Panel: Spalte dauerhaft einklappen bzw. wieder anheften."""
+        if self._category_panel_docked:
+            self.app_settings.set("category_panel_collapsed", True)
+            self._update_category_panel_mode()
+            return
+        self._close_category_list()
+        self.app_settings.set("category_panel_collapsed", False)
+        self._update_category_panel_mode()
+        if not self._category_panel_docked:
+            self.status_bar.showMessage(
+                _tr("Zu wenig Platz für eine feste Kategorie-Spalte – Fenster vergrößern"))
+
+    def _position_category_overlay(self):
+        nav = self.channel_nav_widget
+        w = min(CATEGORY_PANEL_OVERLAY_MAX_WIDTH, max(200, nav.width() - 48))
+        self.category_panel.setFixedWidth(w)
+        self.category_panel.setGeometry(0, 0, w, nav.height())
+
+    def _open_category_overlay(self):
+        if self._category_panel_docked or not self._category_items:
+            return
+        self._position_category_overlay()
+        self.category_panel.show()
+        self.category_panel.raise_()
+        self.category_panel.open_for_input()
+        self._update_category_header()
+
+    def _category_overlay_open(self) -> bool:
+        return not self._category_panel_docked and self.category_panel.isVisible()
+
     def _toggle_category_list(self):
-        """Klappt die Kategorie-Liste auf/zu"""
-        if self.category_list.isVisible():
+        """Kategorie-Kopf geklickt: Overlay auf/zu (angedockt: Suche fokussieren)."""
+        if self._category_panel_docked:
+            self.category_panel.open_for_input()
+        elif self._category_overlay_open():
             self._close_category_list()
         else:
-            self.category_list.show()
-            self._epg_splitter.hide()
-            self._hidden_cat_sep.show()
-            self.manage_hidden_btn.show()
-            # Zur aktuellen Kategorie scrollen
-            if 0 <= self._current_category_index < self.category_list.count():
-                self.category_list.setCurrentRow(self._current_category_index)
-                self.category_list.scrollToItem(self.category_list.currentItem())
-            name = self._category_items[self._current_category_index][0] if self._current_category_index >= 0 else "Kategorie"
-            self.category_btn.setText(f"{name}  \u25B4")
+            self._open_category_overlay()
 
     def _close_category_list(self):
-        """Schliesst die Kategorie-Liste und zeigt Kanalliste wieder"""
-        self.category_list.hide()
-        self._hidden_cat_sep.hide()
-        self.manage_hidden_btn.hide()
-        self._epg_splitter.show()
-        self.channel_list.show()
-        name = self._category_items[self._current_category_index][0] if self._current_category_index >= 0 else "Kategorie"
-        self.category_btn.setText(f"{name}  \u25BE")
+        """Schliesst das Kategorie-Overlay (angedockt bleibt es stehen)."""
+        if self._category_overlay_open():
+            self.category_panel.hide()
+            self.category_panel.setFixedWidth(CATEGORY_PANEL_WIDTH)
+            self.category_panel.search.clear()
+            self.channel_list.setFocus()
+        self._update_category_header()
 
-    def _on_category_list_clicked(self, item: QListWidgetItem):
-        """Kategorie aus der inline-Liste gewaehlt"""
-        index = self.category_list.row(item)
+    def _update_category_header(self):
+        if 0 <= self._current_category_index < len(self._category_items):
+            name, cat_id = self._category_items[self._current_category_index]
+            count = (self._category_counts_for(self.current_mode) or {}).get(cat_id)
+            text = f"{name}   ·   {count}" if count is not None else name
+        elif self._category_items:
+            text = _tr("Kategorie wählen")
+        else:
+            text = _tr("Keine Kategorien")
+        if self._category_panel_docked:
+            self.category_btn.setText(text)
+            return
+        arrow = "\u25B4" if self._category_overlay_open() else "\u25BE"
+        self.category_btn.setText(f"{text}  {arrow}")
+
+    def _on_category_chosen(self, index: int):
+        """Kategorie im Panel gewaehlt."""
+        if not (0 <= index < len(self._category_items)):
+            return
         self._current_category_index = index
-        name, cat_id = self._category_items[index]
+        _, cat_id = self._category_items[index]
         self._close_category_list()
+        self._update_category_header()
         asyncio.ensure_future(self._load_items(cat_id))
 
-    def _on_category_context_menu(self, pos):
-        """Kontextmenue fuer Kategorie-Liste (Ausblenden)"""
-        menu = QMenu(self)
-        action = menu.addAction(_tr("Kategorien ausblenden…"))
-        result = menu.exec(self.category_list.mapToGlobal(pos))
-        if result == action:
-            self._show_hide_categories_dialog()
+    def _category_counts_for(self, mode: str) -> dict[str, int] | None:
+        if getattr(self, "_category_counts_api", None) is not self.api:
+            return None
+        return getattr(self, "_category_counts", {}).get(mode)
+
+    async def _load_category_counts(self, mode: str):
+        """Anzahl Eintraege je Kategorie (ein Aufruf ohne Kategorie-Filter)."""
+        api = self.api
+        if not api:
+            return
+        if getattr(self, "_category_counts_api", None) is not api:
+            self._category_counts_api = api
+            self._category_counts = {}
+        if mode in self._category_counts or mode in getattr(self, "_category_counts_loading", set()):
+            return
+        self._category_counts_loading = getattr(self, "_category_counts_loading", set()) | {mode}
+        try:
+            if mode == "live":
+                items = await api.get_live_streams()
+            elif mode == "vod":
+                items = await api.get_vod_streams()
+            else:
+                items = await api.get_series()
+        except Exception:
+            return
+        finally:
+            self._category_counts_loading.discard(mode)
+        if self.api is not api:
+            return
+        counts: dict[str, int] = {}
+        for it in items:
+            counts[it.category_id] = counts.get(it.category_id, 0) + 1
+        self._category_counts[mode] = counts
+        if self.current_mode == mode:
+            self.category_panel.set_counts(counts)
+            self._update_category_header()
 
     def _show_hide_categories_dialog(self):
         """Zeigt Dialog zum Ausblenden von Kategorien (mit Checkboxen)"""
@@ -547,12 +682,14 @@ class CategoriesMixin:
             QScroller.grabGesture(self.channel_list.viewport(), QScroller.LeftMouseButtonGesture)
         else:
             self.channel_list.setViewMode(QListWidget.ListMode)
-            self.channel_list.setIconSize(QSize(32, 32))
+            self.channel_list.setIconSize(QSize(LOGO_SIZE, LOGO_SIZE))
             self.channel_list.setGridSize(QSize())
             self.channel_list.setResizeMode(QListWidget.Fixed)
             self.channel_list.setWordWrap(False)
             self.channel_list.setSpacing(0)
-            self.channel_list.setVerticalScrollMode(QAbstractItemView.ScrollPerItem)
+            self.channel_list.setUniformItemSizes(False)
+            self.channel_list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+            self.channel_list.verticalScrollBar().setSingleStep(29)
         self._apply_channel_list_style(grid_mode=is_grid)
         self.epg_panel.hide()
 
@@ -567,6 +704,8 @@ class CategoriesMixin:
                 # Spaltenbreite an laengsten Namen anpassen
                 if items:
                     QTimer.singleShot(0, self._fit_live_channel_width)
+                # Laufende Sendungen fuer die sichtbaren Zeilen nachladen
+                QTimer.singleShot(0, self._schedule_row_epg)
 
             elif self.current_mode == "vod":
                 items = await self.api.get_vod_streams(category_id)
@@ -595,6 +734,9 @@ class CategoriesMixin:
                     self.channel_list.addItem(list_item)
 
             self._hide_loading(_tr("{} Einträge geladen").format(self.channel_list.count()))
+            self.category_panel.set_count(category_id, self.channel_list.count())
+            self.category_panel.set_current(self._current_category_index)
+            self._update_category_header()
             self._update_current_list_item_display()
 
             # Ersten Live-Sender markieren + EPG vorladen (Detail-Panel bleibt zu)
@@ -667,7 +809,7 @@ class CategoriesMixin:
         if self.current_mode != "live":
             return
 
-        fm = self.channel_list.fontMetrics()
+        fm = QFontMetrics(channel_name_font(self.channel_list.font()))
         max_w = max(
             (fm.horizontalAdvance(self.channel_list.item(i).text())
              for i in range(self.channel_list.count())
@@ -678,12 +820,15 @@ class CategoriesMixin:
         if max_w == 0:
             return
 
-        # 1.15x Sicherheitsfaktor + 12px links + 14px Abstand + 16px Icon + 16px rechts + 6px Scrollbar
+        # 1.1x Sicherheitsfaktor + Logo/Abstaende/Catchup + 10px Scrollbar
         self._live_channel_area_w = max(
             LIVE_CHANNEL_AREA_MIN_WIDTH,
-            min(LIVE_CHANNEL_AREA_CONTENT_MAX_WIDTH, int(max_w * 1.15) + 74),
+            min(LIVE_CHANNEL_AREA_CONTENT_MAX_WIDTH, int(max_w * 1.1) + CHANNEL_ROW_CHROME_WIDTH + 10),
         )
-        self.channel_area.setFixedWidth(self._live_channel_area_w)
+        if self.channel_detail_panel.isVisible() or not self.channel_area.isVisible():
+            return
+        if self.player_area.isVisible() or self.live_idle_panel.isVisible():
+            self.channel_area.setFixedWidth(self._live_channel_width())
 
     def _update_grid_size(self):
         """Berechnet Grid-Größe dynamisch basierend auf verfügbarer Breite."""
@@ -693,8 +838,12 @@ class CategoriesMixin:
         )
         if self.current_mode not in ("vod", "series") and not is_fav_grid:
             return
+        # Qt reserviert im Icon-Modus beim Umbrechen immer PM_ScrollBarExtent (+1px)
+        # fuer die Scrollbar - sonst passt die letzte Spalte nicht und es bleibt
+        # rechts ein Streifen frei
+        from PySide6.QtWidgets import QStyle
         vscroll = self.channel_list.verticalScrollBar()
-        sb_w = vscroll.width() if vscroll.isVisible() else 0
+        sb_w = self.channel_list.style().pixelMetric(QStyle.PM_ScrollBarExtent, None, vscroll) + 1
         available = self.channel_list.viewport().width() - sb_w
         # Fallback wenn channel_list versteckt (Lade-Zustand): channel_area nutzen
         if available < 100:

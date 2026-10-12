@@ -10,8 +10,8 @@ from PySide6.QtWidgets import (
     QStackedWidget, QListWidget, QListWidgetItem, QComboBox,
     QPushButton, QLineEdit, QLabel, QSlider,
     QFrame, QStatusBar, QGroupBox, QScrollArea, QSplitter,
-    QProgressBar, QAbstractItemView, QScroller, QMenu, QTextEdit,
-    QSizePolicy, QStyledItemDelegate
+    QProgressBar, QScroller, QMenu, QTextEdit,
+    QSizePolicy
 )
 from PySide6.QtCore import Qt, QSize, Slot, QTimer, QVariantAnimation, QEasingCurve
 from PySide6.QtGui import QPixmap, QFont, QPainter, QPainterPath, QColor, QIcon
@@ -20,6 +20,9 @@ from PySide6.QtSvg import QSvgRenderer
 from flow_layout import FlowLayout
 from backdrop_widget import BackdropHero
 from i18n import _tr
+from category_panel import CategoryPanel
+from channel_row_delegate import ChannelRowDelegate
+from layout_constants import CATEGORY_PANEL_WIDTH, HEADER_BAND_HEIGHT, HEADER_BAND_QSS
 
 _ICONS_DIR = os.path.join(os.path.dirname(__file__), "assets", "icons")
 
@@ -144,53 +147,6 @@ class ClickSlider(QSlider):
             event.accept()
         else:
             super().mousePressEvent(event)
-
-
-class _CatchupDelegate(QStyledItemDelegate):
-    def __init__(self, parent=None, main_window=None):
-        super().__init__(parent)
-        self._mw = main_window
-        self._hovered_row = -1
-
-    def _right_margin(self, stream) -> int:
-        """Feste Breite der Catchup-Icon-Spalte rechts."""
-        if getattr(stream, 'tv_archive', False):
-            px = _catchup_icon()
-            if not px.isNull():
-                return px.width() + 8
-        return 0
-
-    def paint(self, painter, option, index):
-        stream = index.data(Qt.UserRole)
-
-        total_margin = self._right_margin(stream) if stream else 0
-
-        if total_margin > 0:
-            from PySide6.QtWidgets import QStyleOptionViewItem
-            opt = QStyleOptionViewItem(option)
-            opt.rect = option.rect.adjusted(0, 0, -total_margin, 0)
-            super().paint(painter, opt, index)
-        else:
-            super().paint(painter, option, index)
-
-        if stream is None:
-            return
-
-        # Catchup-Icon (ganz rechts, immer sichtbar)
-        if getattr(stream, 'tv_archive', False):
-            px = _catchup_icon()
-            if not px.isNull():
-                from PySide6.QtCore import QSize
-                from PySide6.QtWidgets import QStyle
-                icon_rect = QStyle.alignedRect(
-                    Qt.LeftToRight, Qt.AlignVCenter | Qt.AlignRight,
-                    QSize(px.width(), px.height()),
-                    option.rect.adjusted(0, 0, -4, 0),
-                )
-                painter.save()
-                painter.setOpacity(0.7)
-                painter.drawPixmap(icon_rect.topLeft(), px)
-                painter.restore()
 
 
 class AnimatedButton(QPushButton):
@@ -1062,34 +1018,57 @@ class UiBuilderMixin:
         # Links: Kanal-Navigation (Kategorie-Button + Kanalliste + EPG-Panel)
         self.channel_nav_widget = QWidget()
         self._detail_stream_data = None  # Aktuell im Detail-Panel angezeigter Sender
-        cl_layout = QVBoxLayout(self.channel_nav_widget)
+        self._nav_hbox = QHBoxLayout(self.channel_nav_widget)
+        self._nav_hbox.setContentsMargins(0, 0, 0, 0)
+        self._nav_hbox.setSpacing(0)
+
+        # Kategorie-Panel: angedockt als Spalte oder Overlay ueber der Liste
+        # (siehe CategoriesMixin._update_category_panel_mode)
+        self.category_panel = CategoryPanel(self.channel_nav_widget)
+        self.category_panel.setFixedWidth(CATEGORY_PANEL_WIDTH)
+        self.category_panel.category_chosen.connect(self._on_category_chosen)
+        self.category_panel.manage_requested.connect(self._show_manage_categories_dialog)
+        self.category_panel.dock_toggle_requested.connect(self._toggle_category_panel_dock)
+        self.category_panel.dismissed.connect(self._close_category_list)
+        self.category_panel.hide()
+        self._category_panel_docked = False
+        self.channel_nav_widget.installEventFilter(self)
+
+        _nav_col = QWidget()
+        self._nav_hbox.addWidget(_nav_col, stretch=1)
+        cl_layout = QVBoxLayout(_nav_col)
         cl_layout.setContentsMargins(0, 0, 0, 0)
         cl_layout.setSpacing(0)
 
-        # Kategorie-Zeile (Label + Button, analog zur Sortierungs-Zeile)
+        # Kopf der Senderspalte: aktuelle Kategorie + Anzahl (+ Sortierung bei VOD).
+        # Ohne angedocktes Panel oeffnet ein Klick das Kategorie-Overlay.
         self.category_row = QWidget()
-        self.category_row.setStyleSheet("background: rgba(255, 255, 255, 3); border-bottom: 1px solid rgba(255, 255, 255, 6);")
+        self.category_row.setObjectName("categoryRow")
+        self.category_row.setFixedHeight(HEADER_BAND_HEIGHT)
+        self.category_row.setStyleSheet(f"#categoryRow {{ {HEADER_BAND_QSS} }}")
         _cat_row_layout = QHBoxLayout(self.category_row)
-        _cat_row_layout.setContentsMargins(12, 0, 0, 0)
-        _cat_row_layout.setSpacing(8)
+        _cat_row_layout.setContentsMargins(0, 0, 0, 0)
+        _cat_row_layout.setSpacing(0)
 
-        _cat_label = QLabel(_tr("Kategorie:"))
-        _cat_label.setStyleSheet("color: #8a8aa0; font-size: 12px; border: none; background: transparent;")
-        _cat_row_layout.addWidget(_cat_label)
-
-        self.category_btn = QPushButton("W\u00e4hlen  \u25BE")
+        self.category_btn = QPushButton(_tr("Kategorie wählen"))
+        self.category_btn.setIcon(_svg_icon("list.svg", 16, right_pad=8))
+        self.category_btn.setIconSize(QSize(24, 16))
+        self.category_btn.setFixedHeight(HEADER_BAND_HEIGHT - 1)
+        self.category_btn.setCursor(Qt.PointingHandCursor)
+        self.category_btn.setToolTip(_tr("Kategorien"))
         self.category_btn.setStyleSheet("""
             QPushButton {
-                padding: 8px 8px;
+                padding: 0 14px;
                 background: transparent;
                 border: none;
                 border-radius: 0;
-                color: #ccc;
-                font-size: 12px;
-                font-weight: bold;
+                color: #ededf2;
+                font-size: 13px;
+                font-weight: 600;
                 text-align: left;
             }
-            QPushButton:hover { color: white; background: #1c1c2c; }
+            QPushButton:hover { background: rgba(255, 255, 255, 8); }
+            QPushButton[docked="true"]:hover { background: transparent; }
         """)
         self._category_items: list[tuple[str, str]] = []  # (name, id)
         self._current_category_index = -1
@@ -1170,77 +1149,9 @@ class UiBuilderMixin:
         self.fav_filter_row.hide()
         cl_layout.addWidget(self.fav_filter_row)
 
-        # Inline-Kategorie-Liste (aufklappbar)
-        self.category_list = QListWidget()
-        self.category_list.setStyleSheet("""
-            QListWidget {
-                background: rgba(8, 8, 20, 220);
-                border: none;
-                border-bottom: 1px solid rgba(255, 255, 255, 6);
-                color: #ccc;
-                font-size: 12px;
-            }
-            QListWidget::item {
-                padding: 6px 14px;
-            }
-            QListWidget::item:hover {
-                background: rgba(255, 255, 255, 6);
-                color: white;
-            }
-            QListWidget::item:selected {
-                background: rgba(0, 120, 212, 25);
-                color: white;
-            }
-            QScrollBar:vertical {
-                background: transparent;
-                width: 10px;
-            }
-            QScrollBar::handle:vertical {
-                background: rgba(255, 255, 255, 45);
-                border-radius: 5px;
-                min-height: 30px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background: rgba(255, 255, 255, 80);
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-        """)
-        self.category_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.category_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.category_list.customContextMenuRequested.connect(self._on_category_context_menu)
-        self.category_list.itemClicked.connect(self._on_category_list_clicked)
-        self.category_list.hide()
-        cl_layout.addWidget(self.category_list, stretch=1)
-
-        # Trenner + Button für ausgeblendete Kategorien (nur wenn Dropdown offen + hat versteckte)
-        self._hidden_cat_sep = QFrame()
-        self._hidden_cat_sep.setFrameShape(QFrame.HLine)
-        self._hidden_cat_sep.setStyleSheet("background: rgba(255,255,255,8); margin: 0;")
-        self._hidden_cat_sep.hide()
-        cl_layout.addWidget(self._hidden_cat_sep)
-
-        self.manage_hidden_btn = QPushButton(_tr("Kategorien verwalten"))
-        self.manage_hidden_btn.setStyleSheet("""
-            QPushButton {
-                text-align: left;
-                padding: 9px 16px;
-                margin: 0;
-                border: none;
-                border-radius: 0;
-                background: transparent;
-                color: #8a8aa0;
-                font-size: 13px;
-            }
-            QPushButton:hover { background: rgba(255,255,255,6); color: #aaa; }
-        """)
-        self.manage_hidden_btn.clicked.connect(self._show_manage_categories_dialog)
-        self.manage_hidden_btn.hide()
-        cl_layout.addWidget(self.manage_hidden_btn)
-
-
         # Sortierung (nur bei VOD/Serien sichtbar)
         self.sort_widget = QWidget()
-        self.sort_widget.setStyleSheet("background: rgba(255, 255, 255, 3); border-bottom: 1px solid rgba(255, 255, 255, 6);")
+        self.sort_widget.setStyleSheet("background: transparent; border: none;")
         sort_layout = QHBoxLayout(self.sort_widget)
         sort_layout.setContentsMargins(12, 4, 10, 4)
         sort_layout.setSpacing(8)
@@ -1281,10 +1192,10 @@ class UiBuilderMixin:
             self.sort_combo.setCurrentIndex(saved_sort)
             self.sort_combo.blockSignals(False)
         sort_layout.addWidget(self.sort_combo)
-        sort_layout.addStretch()
 
         self.sort_widget.hide()
-        cl_layout.addWidget(self.sort_widget)
+        # Sortierung sitzt rechts im Kopf der Spalte
+        _cat_row_layout.addWidget(self.sort_widget)
 
         # Loading-Overlay (statt leerer Liste)
         self.channel_loading = QWidget()
@@ -1331,7 +1242,8 @@ class UiBuilderMixin:
         cl_layout.addWidget(self.channel_loading, stretch=1)
 
         self.channel_list = QListWidget()
-        self.channel_list.setItemDelegate(_CatchupDelegate(self.channel_list, self))
+        self.channel_list.setItemDelegate(ChannelRowDelegate(self.channel_list, self))
+        self.channel_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._apply_channel_list_style(grid_mode=False)
         self.channel_list.itemClicked.connect(self._on_channel_selected)
         self.channel_list.itemDoubleClicked.connect(self._on_channel_selected)
@@ -2163,8 +2075,9 @@ class UiBuilderMixin:
 
         # Player-Header (Titel + Close)
         self.player_header = QWidget()
-        self.player_header.setStyleSheet("background-color: rgba(8, 8, 20, 215); border-bottom: 1px solid rgba(255, 255, 255, 7);")
-        self.player_header.setFixedHeight(32)
+        self.player_header.setObjectName("playerHeader")
+        self.player_header.setStyleSheet(f"#playerHeader {{ {HEADER_BAND_QSS} }}")
+        self.player_header.setFixedHeight(HEADER_BAND_HEIGHT)
         header_layout = QHBoxLayout(self.player_header)
         header_layout.setContentsMargins(10, 0, 6, 0)
 

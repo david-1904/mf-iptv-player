@@ -134,12 +134,16 @@
       <translation>Loading…</translation>
     </message>
     <message>
-      <source>Keine Kategorien</source>
-      <translation>No categories</translation>
+      <source>Zu wenig Platz für eine feste Kategorie-Spalte – Fenster vergrößern</source>
+      <translation>Not enough room for a fixed category column – enlarge the window</translation>
     </message>
     <message>
-      <source>Kategorien ausblenden…</source>
-      <translation>Hide categories…</translation>
+      <source>Kategorie wählen</source>
+      <translation>Choose category</translation>
+    </message>
+    <message>
+      <source>Keine Kategorien</source>
+      <translation>No categories</translation>
     </message>
     <message>
       <source>Kategorien verwalten</source>
@@ -176,6 +180,26 @@
     <message>
       <source>{} Einträge geladen</source>
       <translation>{} entries loaded</translation>
+    </message>
+    <message>
+      <source>Kategorien</source>
+      <translation>Categories</translation>
+    </message>
+    <message>
+      <source>Kategorie suchen…</source>
+      <translation>Search categories…</translation>
+    </message>
+    <message>
+      <source>Keine Treffer</source>
+      <translation>No results</translation>
+    </message>
+    <message>
+      <source>Kategorien einklappen</source>
+      <translation>Collapse categories</translation>
+    </message>
+    <message>
+      <source>Kategorien als Spalte anheften</source>
+      <translation>Pin categories as a column</translation>
     </message>
     <message>
       <source>▶  Abspielen</source>
@@ -326,10 +350,6 @@
     <message>
       <source>Sendungstitel oder Beschreibung eingeben</source>
       <translation>Enter program title or description</translation>
-    </message>
-    <message>
-      <source>Keine Treffer</source>
-      <translation>No results</translation>
     </message>
     <message>
       <source>JETZT</source>
@@ -884,10 +904,6 @@
     <message>
       <source>Sprache</source>
       <translation>Language</translation>
-    </message>
-    <message>
-      <source>Kategorie:</source>
-      <translation>Category:</translation>
     </message>
     <message>
       <source>Live</source>

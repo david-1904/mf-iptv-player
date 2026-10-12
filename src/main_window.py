@@ -39,9 +39,11 @@ from schedule_manager import ScheduleManager
 from schedule_mixin import ScheduleMixin
 from epg_search_mixin import EpgSearchMixin
 from live_idle_mixin import LiveIdleMixin
+from channel_rows_mixin import ChannelRowsMixin
 from i18n import _tr
 from layout_constants import (
     LIVE_CHANNEL_AREA_DEFAULT_WIDTH, LIVE_CHANNEL_AREA_MIN_WIDTH, LIVE_CHANNEL_AREA_MAX_WIDTH,
+    LIVE_CHANNEL_AREA_WIDTH_RATIO, LIVE_CHANNEL_AREA_RATIO_MAX_WIDTH,
 )
 
 class MainWindow(
@@ -57,6 +59,7 @@ class MainWindow(
     StreamControlsMixin,
     AccountMixin,
     PipMixin,
+    ChannelRowsMixin,
     ChannelContextMixin,
     ScheduleMixin,
     EpgSearchMixin,
@@ -149,6 +152,7 @@ class MainWindow(
         else:
             self.resize(1400, 900)
         self._setup_ui()
+        self._init_channel_rows()
         self._setup_statusbar()
         self._setup_playback_shortcuts()
         self._load_initial_account()
@@ -195,6 +199,12 @@ class MainWindow(
                     self._position_stream_info_panel()
             if obj is self.main_page and self._pip_mode:
                 self._update_pip_position()
+            if obj is self.main_page:
+                QTimer.singleShot(0, self._update_category_panel_mode)
+            if obj is self.channel_nav_widget and self._category_overlay_open():
+                self._position_category_overlay()
+            if obj is self.channel_list.viewport() and self.current_mode == "live":
+                self._schedule_row_epg()
             if obj is self.channel_list.viewport() and self.current_mode in ("vod", "series"):
                 QTimer.singleShot(0, self._update_grid_size)
         elif event.type() == QEvent.MouseMove:
@@ -215,6 +225,11 @@ class MainWindow(
                 if delegate and hasattr(delegate, '_hovered_row') and delegate._hovered_row != -1:
                     delegate._hovered_row = -1
                     self.channel_list.viewport().update()
+        elif event.type() == QEvent.MouseButtonPress:
+            # Klick in die Senderliste schliesst ein offenes Kategorie-Overlay
+            if obj is self.channel_list.viewport() and self._category_overlay_open():
+                self._close_category_list()
+                return True
         elif event.type() == QEvent.Type.ToolTip:
             if obj is self.channel_list.viewport():
                 from PySide6.QtWidgets import QToolTip
@@ -223,14 +238,14 @@ class MainWindow(
                 local_pos = self.channel_list.viewport().mapFromGlobal(global_pos)
                 item = self.channel_list.itemAt(local_pos)
                 if item:
-                    stream = item.data(Qt.UserRole)
                     rect = self.channel_list.visualItemRect(item)
                     delegate = self.channel_list.itemDelegate()
-                    right_margin = delegate._right_margin(stream) if (delegate and stream) else 0
-                    # Nur bei abgeschnittenem Namen den vollen Namen zeigen
-                    text = item.text()
-                    available = rect.width() - right_margin - 20
-                    if self.channel_list.fontMetrics().horizontalAdvance(text) > available:
+                    text = delegate.tooltip_text(item, rect.width()) if delegate else ""
+                    if not text and not (delegate and delegate._is_channel_row(item.data(Qt.UserRole))):
+                        # Andere Listen: nur bei abgeschnittenem Text den vollen zeigen
+                        if self.channel_list.fontMetrics().horizontalAdvance(item.text()) > rect.width() - 20:
+                            text = item.text()
+                    if text:
                         QToolTip.showText(global_pos, text)
                     else:
                         QToolTip.hideText()
@@ -267,7 +282,9 @@ class MainWindow(
             if key in (Qt.Key_Left, Qt.Key_Right):
                 self._skip_seconds(-10 if key == Qt.Key_Left else 10)
                 return
-        if event.key() == Qt.Key_Escape and self._player_maximized:
+        if event.key() == Qt.Key_Escape and self._category_overlay_open():
+            self._close_category_list()
+        elif event.key() == Qt.Key_Escape and self._player_maximized:
             self._toggle_player_maximized()
         elif event.key() == Qt.Key_F and event.modifiers() == Qt.ControlModifier:
             self.content_stack.setCurrentWidget(self.main_page)
@@ -305,14 +322,22 @@ class MainWindow(
         else:
             # Breite proportional anpassen: 30% fuer Kanalliste, min 300, max 440
             w = max(LIVE_CHANNEL_AREA_MIN_WIDTH, min(440, int(available * 0.30)))
+            if self.current_mode == "live":
+                w += self._category_panel_extra_width()
         self.channel_area.setFixedWidth(w)
 
     def _live_channel_width(self) -> int:
         """Breite der Live-Kanalliste: am Inhalt gemessen, sonst Standardwert."""
         measured = getattr(self, '_live_channel_area_w', 0)
         if measured <= 0:
-            return LIVE_CHANNEL_AREA_DEFAULT_WIDTH
-        return max(LIVE_CHANNEL_AREA_MIN_WIDTH, min(LIVE_CHANNEL_AREA_MAX_WIDTH, measured))
+            base = LIVE_CHANNEL_AREA_DEFAULT_WIDTH
+        else:
+            base = max(LIVE_CHANNEL_AREA_MIN_WIDTH, min(LIVE_CHANNEL_AREA_MAX_WIDTH, measured))
+        # Auf breiten Fenstern mitwachsen (zweizeilige Zeilen brauchen Platz fuer Titel)
+        base = max(base, min(LIVE_CHANNEL_AREA_RATIO_MAX_WIDTH,
+                             int(self.main_page.width() * LIVE_CHANNEL_AREA_WIDTH_RATIO)))
+        # Angedockte Kategorie-Spalte sitzt mit im Kanalbereich
+        return base + self._category_panel_extra_width()
 
     def closeEvent(self, event):
         self._save_current_position()

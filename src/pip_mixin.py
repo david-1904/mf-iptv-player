@@ -72,7 +72,7 @@ class PipMixin:
         self.main_page.layout().addWidget(self.player_area)
 
         # Kanalliste feste Breite
-        width = 400 if self.current_mode in ("vod", "series") else 360
+        width = 400 if self.current_mode in ("vod", "series") else self._live_channel_width()
         self.channel_area.setFixedWidth(width)
 
     def _on_pip_expand(self):
