@@ -1077,7 +1077,10 @@ class PlaybackMixin:
         count = self.channel_list.count()
         if count == 0:
             return
-        current = self.channel_list.currentRow()
+        # Vom laufenden Sender aus zappen (die Auswahl kann woanders stehen)
+        current = self._row_of_playing_channel()
+        if current < 0:
+            current = self.channel_list.currentRow()
         new_row = (current + offset) % count
         self.channel_list.setCurrentRow(new_row)
         self._on_channel_selected(self.channel_list.item(new_row))
@@ -1085,6 +1088,16 @@ class PlaybackMixin:
             QTimer.singleShot(400, self._show_fullscreen_controls)
         # Overlay nach kurzem Delay einblenden (Player startet noch) + 3s auto-hide
         QTimer.singleShot(350, self._show_info_overlay_zap)
+
+    def _row_of_playing_channel(self) -> int:
+        """Zeile des laufenden Live-Senders in der aktuellen Liste, sonst -1."""
+        if self._current_stream_type != "live" or self._current_playing_stream_id is None:
+            return -1
+        for i in range(self.channel_list.count()):
+            data = self.channel_list.item(i).data(Qt.UserRole)
+            if getattr(data, "stream_id", None) == self._current_playing_stream_id:
+                return i
+        return -1
 
     def _show_info_overlay_zap(self):
         self._show_info_overlay(force=True)

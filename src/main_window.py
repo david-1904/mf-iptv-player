@@ -199,6 +199,8 @@ class MainWindow(
                     self._position_stream_info_panel()
             if obj is self.main_page and self._pip_mode:
                 self._update_pip_position()
+            if obj is self.player_container and self._pip_mode:
+                self._hide_info_overlay()
             if obj is self.main_page:
                 QTimer.singleShot(0, self._update_category_panel_mode)
             if obj is self.channel_nav_widget and self._category_overlay_open():
@@ -225,6 +227,10 @@ class MainWindow(
                 if delegate and hasattr(delegate, '_hovered_row') and delegate._hovered_row != -1:
                     delegate._hovered_row = -1
                     self.channel_list.viewport().update()
+            elif obj is self.fullscreen_controls:
+                self._fs_controls_timer.start(3000)
+            elif obj is self.player_container:
+                self._info_overlay_timer.start(400)
         elif event.type() == QEvent.MouseButtonPress:
             # Klick in die Senderliste schliesst ein offenes Kategorie-Overlay
             if obj is self.channel_list.viewport() and self._category_overlay_open():
@@ -257,18 +263,10 @@ class MainWindow(
         elif event.type() == QEvent.Enter:
             if obj is self.fullscreen_controls:
                 self._fs_controls_timer.stop()
-            elif obj is self.player_container and self.player.is_playing:
+            elif obj is self.player_container and self.player.is_playing and not self._pip_mode:
                 if self.player_container.height() >= 200:
                     self._info_overlay_timer.stop()
                     self._show_info_overlay()
-        elif event.type() == QEvent.Resize:
-            if obj is self.player_container and self._pip_mode:
-                self._hide_info_overlay()
-        elif event.type() == QEvent.Leave:
-            if obj is self.fullscreen_controls:
-                self._fs_controls_timer.start(3000)
-            elif obj is self.player_container:
-                self._info_overlay_timer.start(400)
         return super().eventFilter(obj, event)
 
     def keyPressEvent(self, event):

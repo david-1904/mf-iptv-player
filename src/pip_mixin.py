@@ -17,7 +17,10 @@ class PipMixin:
         # Aus dem Layout nehmen
         self.main_page.layout().removeWidget(self.player_area)
 
-        # Controls und Header verstecken
+        # Controls, Header und Info-Overlay verstecken (Overlay wuerde das
+        # kleine Fenster sonst zur Haelfte verdecken)
+        self._info_overlay_timer.stop()
+        self.info_overlay.hide()
         self.player_header.hide()
         self.player_controls.hide()
         if self.stream_info_panel.isVisible():

@@ -1014,6 +1014,7 @@ class UiBuilderMixin:
         outer_layout = QHBoxLayout(channel_list_page)
         outer_layout.setContentsMargins(0, 0, 0, 0)
         outer_layout.setSpacing(0)
+        self._channel_page_hbox = outer_layout
 
         # Links: Kanal-Navigation (Kategorie-Button + Kanalliste + EPG-Panel)
         self.channel_nav_widget = QWidget()
@@ -1023,8 +1024,9 @@ class UiBuilderMixin:
         self._nav_hbox.setSpacing(0)
 
         # Kategorie-Panel: angedockt als Spalte oder Overlay ueber der Liste
-        # (siehe CategoriesMixin._update_category_panel_mode)
-        self.category_panel = CategoryPanel(self.channel_nav_widget)
+        # (siehe CategoriesMixin._update_category_panel_mode). Haengt an der
+        # Seite statt an der Navigation, damit es beim Kanal-Detailpanel stehen bleibt.
+        self.category_panel = CategoryPanel(channel_list_page)
         self.category_panel.setFixedWidth(CATEGORY_PANEL_WIDTH)
         self.category_panel.category_chosen.connect(self._on_category_chosen)
         self.category_panel.manage_requested.connect(self._show_manage_categories_dialog)
@@ -1451,23 +1453,39 @@ class UiBuilderMixin:
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        # Zurück-Leiste
+        # Kopf (Teil der gemeinsamen Kopfleiste): Zurueck + Logo + Sendername.
+        # Steht fest ueber dem Programm, scrollt also nie weg.
         back_bar = QWidget()
-        back_bar.setFixedHeight(36)
-        back_bar.setStyleSheet("background: rgba(255, 255, 255, 3); border-bottom: 1px solid rgba(255, 255, 255, 6);")
+        back_bar.setObjectName("detailHead")
+        back_bar.setFixedHeight(HEADER_BAND_HEIGHT)
+        back_bar.setStyleSheet(f"#detailHead {{ {HEADER_BAND_QSS} }}")
         back_bar_layout = QHBoxLayout(back_bar)
-        back_bar_layout.setContentsMargins(8, 0, 8, 0)
-        self.detail_back_btn = QPushButton("‹  " + _tr("Senderliste"))
+        back_bar_layout.setContentsMargins(6, 0, 12, 0)
+        back_bar_layout.setSpacing(8)
+        self.detail_back_btn = QPushButton()
+        self.detail_back_btn.setIcon(_svg_icon("chevron-left.svg", 18))
+        self.detail_back_btn.setIconSize(QSize(18, 18))
+        self.detail_back_btn.setFixedSize(28, 28)
+        self.detail_back_btn.setCursor(Qt.PointingHandCursor)
+        self.detail_back_btn.setToolTip(_tr("Senderliste"))
         self.detail_back_btn.setStyleSheet("""
-            QPushButton {
-                background: transparent; color: #777;
-                border: none; font-size: 13px; padding: 0 8px;
-            }
-            QPushButton:hover { color: #ccc; }
+            QPushButton { background: transparent; border: none; border-radius: 6px; }
+            QPushButton:hover { background: rgba(255, 255, 255, 14); }
         """)
         self.detail_back_btn.clicked.connect(self._hide_channel_detail)
         back_bar_layout.addWidget(self.detail_back_btn)
-        back_bar_layout.addStretch()
+
+        self.detail_logo = QLabel()
+        self.detail_logo.setFixedSize(28, 28)
+        self.detail_logo.setAlignment(Qt.AlignCenter)
+        self.detail_logo.setStyleSheet("background: rgba(255, 255, 255, 10); border-radius: 6px; border: none;")
+        back_bar_layout.addWidget(self.detail_logo)
+
+        self.detail_channel_name = QLabel("")
+        self.detail_channel_name.setStyleSheet(
+            "font-size: 14px; font-weight: 600; color: #ededf2; background: transparent; border: none;")
+        self.detail_channel_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        back_bar_layout.addWidget(self.detail_channel_name, stretch=1)
         outer.addWidget(back_bar)
 
         scroll = QScrollArea()
@@ -1491,36 +1509,6 @@ class UiBuilderMixin:
         lay.setContentsMargins(16, 16, 12, 16)
         lay.setSpacing(10)
         lay.setAlignment(Qt.AlignTop)
-
-        # ── Header: Logo + Kanalname ──────────────────────────────
-        header_row = QHBoxLayout()
-        header_row.setSpacing(16)
-
-        self.detail_logo = QLabel()
-        self.detail_logo.setFixedSize(56, 56)
-        self.detail_logo.setAlignment(Qt.AlignCenter)
-        self.detail_logo.setStyleSheet("""
-            background-color: #1a1a2a;
-            border-radius: 12px;
-            color: #8a8aa0;
-            font-size: 26px;
-        """)
-        self.detail_logo.setText("\U0001F4FA")
-        header_row.addWidget(self.detail_logo, alignment=Qt.AlignVCenter)
-
-        name_block = QVBoxLayout()
-        name_block.setSpacing(8)
-
-        self.detail_channel_name = QLabel("")
-        self.detail_channel_name.setStyleSheet(
-            "font-size: 20px; font-weight: bold; color: #ffffff;"
-        )
-        self.detail_channel_name.setWordWrap(True)
-        self.detail_channel_name.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        name_block.addWidget(self.detail_channel_name)
-
-        header_row.addLayout(name_block, stretch=1)
-        lay.addLayout(header_row)
 
         # ── Programm: komplette Sendungsliste (vergangen / jetzt / kommend) ──
         prog_head = QLabel(_tr("PROGRAMM"))

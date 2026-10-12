@@ -21,8 +21,28 @@ _MAX_PAST_DAYS = 2                   # mehr Zeilen machen den Aufbau spuerbar tr
 
 
 class _ProgrammeRow(QFrame):
-    """Programmzeile; Klick auf die Zeile klappt die Beschreibung auf."""
+    """Programmzeile; Klick auf die Zeile klappt die Beschreibung auf.
+    Aktions-Buttons (Abspielen/Aufnehmen) erscheinen nur bei Hover, ausser in
+    der laufenden Zeile - sonst stehen 20 gleiche Icons untereinander."""
     clicked = Signal()
+
+    def set_hover_actions(self, widgets):
+        self._hover_actions = widgets
+        for w in widgets:
+            sp = w.sizePolicy()
+            sp.setRetainSizeWhenHidden(True)  # Titelumbruch springt nicht bei Hover
+            w.setSizePolicy(sp)
+            w.hide()
+
+    def enterEvent(self, event):
+        for w in getattr(self, "_hover_actions", ()):
+            w.show()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        for w in getattr(self, "_hover_actions", ()):
+            w.hide()
+        super().leaveEvent(event)
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -296,6 +316,9 @@ class EpgMixin:
         self._timeshift_active = True
         self._timeshift_start_ts = entry.start_timestamp
         self._update_seek_controls_visibility()
+        # Overlay wurde in _play_stream noch mit der Live-Sendung befuellt
+        # (Timeshift-Zustand war da noch nicht gesetzt) -> neu befuellen
+        self._fill_info_overlay()
 
     # ── Kanal-Detailpanel ─────────────────────────────────────────────
 
@@ -305,10 +328,9 @@ class EpgMixin:
 
         name = getattr(stream_data, 'name', '') or getattr(stream_data, 'title', '')
         self.detail_channel_name.setText(name)
-        self.detail_channel_name.updateGeometry()  # word-wrap Hoehe an Parent-Layout melden
+        self.detail_channel_name.setToolTip(name)
 
         # Logo-Platzhalter
-        self.detail_logo.setText("\U0001F4FA")
         self.detail_logo.setPixmap(QPixmap())
 
         # Programm-Platzhalter
@@ -323,9 +345,13 @@ class EpgMixin:
         self._epg_splitter.setSizes([99999, 0])
         self.epg_panel.hide()
 
-        # 2-Spalten: Senderliste ausblenden, Detail einblenden (Slide)
+        # Detail ersetzt nur die Senderliste (Slide). Mit angedockter Kategorie-
+        # Spalte bleibt die Breite gleich - kein Layoutsprung; sonst braucht das
+        # Programm mehr Platz als die schmale Liste.
+        self._close_category_list()
         self.channel_nav_widget.hide()
-        if (self.player_area.isVisible() and not self._pip_mode) or self.live_idle_panel.isVisible():
+        if ((self.player_area.isVisible() and not self._pip_mode) or self.live_idle_panel.isVisible()) \
+                and not self._category_panel_docked:
             ca_width = min(480, max(360, int(self.main_page.width() * 0.32)))
             self.channel_area.setFixedWidth(ca_width)
         self._slide_in(self.channel_detail_panel)
@@ -358,7 +384,7 @@ class EpgMixin:
 
     def _slide_in(self, widget):
         """Schiebt das Detail-Panel von rechts ein."""
-        target = self.channel_area.width()
+        target = self.channel_area.width() - (self.category_panel.width() if self._category_panel_docked else 0)
         widget.setMaximumWidth(0)
         widget.show()
         self._slide_anim = QPropertyAnimation(widget, b"maximumWidth")
@@ -439,7 +465,8 @@ class EpgMixin:
             is_current = entry.start_timestamp <= now < entry.stop_timestamp
             is_playing = (playing is not None and playing.start_timestamp == entry.start_timestamp
                           and playing.title == entry.title)
-            row = self._make_programme_row(entry, now, is_current, is_playing, has_catchup)
+            row = self._make_programme_row(entry, now, is_current, is_playing, has_catchup,
+                                           catchup_active=playing is not None)
             self.detail_programme_layout.addWidget(row)
             if is_playing:
                 playing_row = row
@@ -471,12 +498,16 @@ class EpgMixin:
         return lbl
 
     def _make_programme_row(self, entry: EpgEntry, now: float, is_current: bool,
-                            is_playing: bool, has_catchup: bool) -> QWidget:
+                            is_playing: bool, has_catchup: bool,
+                            catchup_active: bool = False) -> QWidget:
         is_past = entry.stop_timestamp <= now
         row = _ProgrammeRow()
         row.setObjectName("progRow")
-        accent = "#0078d4" if is_playing else "#e8691a" if is_current else "transparent"
-        bg = "rgba(232,105,26,18)" if is_current else "rgba(0,120,212,22)" if is_playing else "transparent"
+        # Farbregel wie in der Senderliste: orange Flaeche = wird abgespielt.
+        # Laeuft eine Catchup-Sendung, behaelt die Live-Sendung nur Uhrzeit/Fortschritt.
+        highlighted = is_playing or (is_current and not catchup_active)
+        accent = "#e8691a" if highlighted else "transparent"
+        bg = "rgba(232,105,26,18)" if highlighted else "transparent"
         row.setStyleSheet(f"""
             #progRow {{ background: {bg}; border-left: 3px solid {accent};
                         border-bottom: 1px solid rgba(255,255,255,5); }}
@@ -505,8 +536,8 @@ class EpgMixin:
         title.setStyleSheet(f"color: {title_color}; font-size: 14px; font-weight: {weight};")
         title_col.addWidget(title)
         if is_playing:
-            tag = QLabel(_tr("Läuft gerade"))
-            tag.setStyleSheet("color: #5aaef0; font-size: 11px; font-weight: 600;")
+            tag = QLabel("\u25B6 " + _tr("Läuft gerade"))
+            tag.setStyleSheet("color: #e8691a; font-size: 11px; font-weight: 600;")
             title_col.addWidget(tag)
         if is_current:
             dur = entry.stop_timestamp - entry.start_timestamp
@@ -531,8 +562,10 @@ class EpgMixin:
             QPushButton { background: transparent; border: 1px solid rgba(255,255,255,25); border-radius: 14px; }
             QPushButton:hover { background: rgba(255,255,255,30); }
         """
+        actions = []
         if has_catchup and (is_past or is_current):
             play = QPushButton()
+            actions.append(play)
             play.setIcon(_pi("play.svg", 13))
             play.setIconSize(QSize(13, 13))
             play.setFixedSize(28, 28)
@@ -542,6 +575,7 @@ class EpgMixin:
             line.addWidget(play, alignment=Qt.AlignTop)
         if not is_past:
             rec = QPushButton()
+            actions.append(rec)
             rec.setIcon(_pi_colored("record.svg", 13, "#e5484d"))
             rec.setIconSize(QSize(13, 13))
             rec.setFixedSize(28, 28)
@@ -550,6 +584,8 @@ class EpgMixin:
             rec.clicked.connect(lambda _=False, e=entry: self._schedule_from_epg(e))
             line.addWidget(rec, alignment=Qt.AlignTop)
         outer.addLayout(line)
+        if not (is_current or is_playing):
+            row.set_hover_actions(actions)
 
         desc = (entry.description or "").strip()
         if desc:
@@ -570,9 +606,8 @@ class EpgMixin:
             ) as session:
                 pixmap = await self._fetch_poster(session, url, 160, 160)
                 if pixmap and self.channel_detail_panel.isVisible():
-                    scaled = pixmap.scaled(56, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    scaled = pixmap.scaled(24, 24, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                     self.detail_logo.setPixmap(scaled)
-                    self.detail_logo.setText("")
         except Exception:
             pass
 

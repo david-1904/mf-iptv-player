@@ -235,6 +235,10 @@ class CategoriesMixin:
                     self._restore_session_item(session)
 
             self._hide_loading()
+            # Erststart/neuer Account: ohne wiederhergestellten Sender gehoert
+            # rechts der Platzhalter hin, sonst laeuft die Liste ueber die volle Breite
+            if self.current_mode == "live":
+                self._update_live_idle_panel()
         except Exception as e:
             self._show_loading_error(str(e))
 
@@ -303,9 +307,9 @@ class CategoriesMixin:
             if docked:
                 panel.setGraphicsEffect(None)
                 panel.search.clear()
-                self._nav_hbox.insertWidget(0, panel)
+                self._channel_page_hbox.insertWidget(0, panel)
             else:
-                self._nav_hbox.removeWidget(panel)
+                self._channel_page_hbox.removeWidget(panel)
                 from PySide6.QtWidgets import QGraphicsDropShadowEffect
                 shadow = QGraphicsDropShadowEffect(panel)
                 shadow.setBlurRadius(32)
@@ -361,7 +365,7 @@ class CategoriesMixin:
         nav = self.channel_nav_widget
         w = min(CATEGORY_PANEL_OVERLAY_MAX_WIDTH, max(200, nav.width() - 48))
         self.category_panel.setFixedWidth(w)
-        self.category_panel.setGeometry(0, 0, w, nav.height())
+        self.category_panel.setGeometry(nav.x(), nav.y(), w, nav.height())
 
     def _open_category_overlay(self):
         if self._category_panel_docked or not self._category_items:
@@ -402,11 +406,7 @@ class CategoriesMixin:
             text = _tr("Kategorie wählen")
         else:
             text = _tr("Keine Kategorien")
-        if self._category_panel_docked:
-            self.category_btn.setText(text)
-            return
-        arrow = "\u25B4" if self._category_overlay_open() else "\u25BE"
-        self.category_btn.setText(f"{text}  {arrow}")
+        self.category_btn.setText(text)
 
     def _on_category_chosen(self, index: int):
         """Kategorie im Panel gewaehlt."""
@@ -743,8 +743,14 @@ class CategoriesMixin:
             if self.current_mode == "live" and self.channel_list.count() > 0:
                 self._initial_epg_loaded = True
                 first_item = self.channel_list.item(0)
+                # Keine kuenstliche (blaue) Auswahl: aktuell ist nur der laufende
+                # Sender, sonst nichts. EPG des ersten Senders trotzdem vorladen.
+                playing_row = self._row_of_playing_channel()
+                if playing_row >= 0:
+                    self.channel_list.setCurrentRow(playing_row)
+                else:
+                    self.channel_list.setCurrentRow(-1)
                 if first_item:
-                    self.channel_list.setCurrentRow(0)
                     data = first_item.data(Qt.UserRole)
                     if hasattr(data, 'stream_id'):
                         self._detail_stream_data = data

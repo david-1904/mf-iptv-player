@@ -111,10 +111,11 @@ class ChannelRowDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
 
         # Hintergrund + Markierungen
-        if selected:
-            painter.fillRect(r, QColor(0, 120, 212, 34))
-        elif playing:
+        # "Laeuft" hat Vorrang vor "ausgewaehlt": blau nur fuer einen anderen Sender
+        if playing:
             painter.fillRect(r, QColor(232, 105, 26, 16))
+        elif selected:
+            painter.fillRect(r, QColor(0, 120, 212, 34))
         elif hovered:
             painter.fillRect(r, QColor(255, 255, 255, 8))
         if playing:
@@ -170,7 +171,7 @@ class ChannelRowDelegate(QStyledItemDelegate):
             text = text[len(_STAR):]
 
         if entry:
-            block_h = name_fm.height() + 2 + sub_fm.height() + 5 + 2
+            block_h = name_fm.height() + 2 + sub_fm.height() + 5 + 3
             top = r.top() + (r.height() - block_h) // 2
         else:
             top = r.top() + (r.height() - name_fm.height()) // 2
@@ -191,19 +192,17 @@ class ChannelRowDelegate(QStyledItemDelegate):
             painter.setPen(QColor("#a6a6b8"))
             painter.drawText(QRect(text_left, y, text_w, sub_fm.height()), Qt.AlignLeft | Qt.AlignVCenter,
                              sub_fm.elidedText(entry.title, Qt.ElideRight, text_w))
-            # Fortschritt der laufenden Sendung
+            # Fortschritt der laufenden Sendung: neutral, orange nur beim
+            # laufenden Sender (sonst verliert "orange = laeuft" seine Wirkung)
             dur = entry.stop_timestamp - entry.start_timestamp
             if dur > 0:
                 frac = max(0.0, min(1.0, (time.time() - entry.start_timestamp) / dur))
                 bar_y = y + sub_fm.height() + 5
-                bar_w = min(text_w, 160)
+                bar_w = text_w
                 painter.setPen(Qt.NoPen)
-                painter.setBrush(QColor(255, 255, 255, 18))
-                painter.drawRoundedRect(QRectF(text_left, bar_y, bar_w, 2), 1, 1)
-                accent = QColor("#e8691a")
-                if not playing:
-                    accent.setAlpha(150)
-                painter.setBrush(accent)
-                painter.drawRoundedRect(QRectF(text_left, bar_y, bar_w * frac, 2), 1, 1)
+                painter.setBrush(QColor(255, 255, 255, 20))
+                painter.drawRoundedRect(QRectF(text_left, bar_y, bar_w, 3), 1.5, 1.5)
+                painter.setBrush(QColor("#e8691a") if playing else QColor(255, 255, 255, 97))
+                painter.drawRoundedRect(QRectF(text_left, bar_y, bar_w * frac, 3), 1.5, 1.5)
 
         painter.restore()
