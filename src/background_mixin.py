@@ -66,13 +66,9 @@ class BackgroundMixin:
         box.setWindowTitle(_tr("Aufnahme geplant"))
         box.setText(info + "\n\n" + _tr("Soll die App im Hintergrund weiterlaufen?"))
         if tray_ok:
-            box.setInformativeText(_tr(
-                "Das Video stoppt, die App läuft unten im Tray weiter und nimmt auf. "
-                "Ein Klick auf das Symbol öffnet sie wieder."))
+            box.setInformativeText(_tr("Das Video stoppt, die App läuft unten im Tray weiter und nimmt auf. Ein Klick auf das Symbol öffnet sie wieder."))
         else:
-            box.setInformativeText(_tr(
-                "Das Video stoppt und die App wird minimiert. Beendest du sie, "
-                "wird nicht aufgenommen."))
+            box.setInformativeText(_tr("Das Video stoppt und die App wird minimiert. Beendest du sie, wird nicht aufgenommen."))
         bg = box.addButton(_tr("Im Hintergrund weiterlaufen"), QMessageBox.AcceptRole)
         quit_btn = box.addButton(_tr("Beenden"), QMessageBox.DestructiveRole)
         box.addButton(_tr("Abbrechen"), QMessageBox.RejectRole)

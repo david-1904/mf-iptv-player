@@ -126,6 +126,98 @@
       <translation>External EPG URL could not be loaded</translation>
     </message>
     <message>
+      <source>heute {}</source>
+      <translation>today {}</translation>
+    </message>
+    <message>
+      <source>morgen {}</source>
+      <translation>tomorrow {}</translation>
+    </message>
+    <message>
+      <source>Gerade läuft eine Aufnahme: {}.</source>
+      <translation>A recording is running: {}.</translation>
+    </message>
+    <message>
+      <source>Du hast eine Aufnahme geplant: {} ({}).</source>
+      <translation>You have a recording scheduled: {} ({}).</translation>
+    </message>
+    <message>
+      <source>Du hast {} Aufnahmen geplant. Die nächste: {} ({}).</source>
+      <translation>You have {} recordings scheduled. Next: {} ({}).</translation>
+    </message>
+    <message>
+      <source>Aufnahme geplant</source>
+      <translation>Recording scheduled</translation>
+    </message>
+    <message>
+      <source>Soll die App im Hintergrund weiterlaufen?</source>
+      <translation>Keep the app running in the background?</translation>
+    </message>
+    <message>
+      <source>Das Video stoppt, die App läuft unten im Tray weiter und nimmt auf. Ein Klick auf das Symbol öffnet sie wieder.</source>
+      <translation>Playback stops, the app keeps running in the system tray and records. Click the icon to open it again.</translation>
+    </message>
+    <message>
+      <source>Das Video stoppt und die App wird minimiert. Beendest du sie, wird nicht aufgenommen.</source>
+      <translation>Playback stops and the app is minimized. If you quit it, nothing will be recorded.</translation>
+    </message>
+    <message>
+      <source>Im Hintergrund weiterlaufen</source>
+      <translation>Keep running in background</translation>
+    </message>
+    <message>
+      <source>Beenden</source>
+      <translation>Quit</translation>
+    </message>
+    <message>
+      <source>Abbrechen</source>
+      <translation>Cancel</translation>
+    </message>
+    <message>
+      <source>Läuft im Hintergrund weiter</source>
+      <translation>Running in the background</translation>
+    </message>
+    <message>
+      <source>Aufnahmen laufen weiter. Klicke auf das Symbol, um die App zu öffnen.</source>
+      <translation>Recordings continue. Click the icon to open the app.</translation>
+    </message>
+    <message>
+      <source>Öffnen</source>
+      <translation>Open</translation>
+    </message>
+    <message>
+      <source>Aufnahme stoppen</source>
+      <translation>Stop recording</translation>
+    </message>
+    <message>
+      <source>Nimmt auf: {}</source>
+      <translation>Recording: {}</translation>
+    </message>
+    <message>
+      <source>Nächste Aufnahme: {} ({})</source>
+      <translation>Next recording: {} ({})</translation>
+    </message>
+    <message>
+      <source>Keine Aufnahme geplant</source>
+      <translation>No recording scheduled</translation>
+    </message>
+    <message>
+      <source>Aufnahme läuft</source>
+      <translation>Recording in progress</translation>
+    </message>
+    <message>
+      <source>Gerade läuft eine Aufnahme. Trotzdem beenden? Die Aufnahme wird gestoppt.</source>
+      <translation>A recording is in progress. Quit anyway? The recording will be stopped.</translation>
+    </message>
+    <message>
+      <source>Alle Aufnahmen fertig</source>
+      <translation>All recordings finished</translation>
+    </message>
+    <message>
+      <source>Die App wurde beendet.</source>
+      <translation>The app has been closed.</translation>
+    </message>
+    <message>
       <source>Enter drücken zum Suchen</source>
       <translation>Press Enter to search</translation>
     </message>
@@ -160,10 +252,6 @@
     <message>
       <source>Übernehmen</source>
       <translation>Apply</translation>
-    </message>
-    <message>
-      <source>Abbrechen</source>
-      <translation>Cancel</translation>
     </message>
     <message>
       <source>Lade Inhalte…</source>
@@ -290,6 +378,14 @@
     <message>
       <source>bis {} · noch {} Min.</source>
       <translation>until {} · {} min left</translation>
+    </message>
+    <message>
+      <source>Live</source>
+      <translation>Live</translation>
+    </message>
+    <message>
+      <source>Zurück zu Live</source>
+      <translation>Back to live</translation>
     </message>
     <message>
       <source>Von Anfang abspielen</source>
@@ -476,10 +572,6 @@
       <translation>Recording: {}</translation>
     </message>
     <message>
-      <source>Aufnahme stoppen</source>
-      <translation>Stop recording</translation>
-    </message>
-    <message>
       <source>Aufnahme starten</source>
       <translation>Start recording</translation>
     </message>
@@ -582,6 +674,42 @@
       <translation>Connected: {}</translation>
     </message>
     <message>
+      <source>{} Sek.</source>
+      <translation>{} sec</translation>
+    </message>
+    <message>
+      <source>{} Std. {} Min.</source>
+      <translation>{} h {} min</translation>
+    </message>
+    <message>
+      <source>{} Min.</source>
+      <translation>{} min</translation>
+    </message>
+    <message>
+      <source>{} · noch nicht gesendet</source>
+      <translation>{} · not aired yet</translation>
+    </message>
+    <message>
+      <source>{} · Live</source>
+      <translation>{} · Live</translation>
+    </message>
+    <message>
+      <source>{} · vor {}</source>
+      <translation>{} · {} ago</translation>
+    </message>
+    <message>
+      <source>noch {}</source>
+      <translation>{} left</translation>
+    </message>
+    <message>
+      <source>{} hinter Live</source>
+      <translation>{} behind live</translation>
+    </message>
+    <message>
+      <source>läuft seit {}</source>
+      <translation>running for {}</translation>
+    </message>
+    <message>
       <source>LÄUFT</source>
       <translation>PLAYING</translation>
     </message>
@@ -656,14 +784,6 @@
     <message>
       <source>Suchfehler: {}</source>
       <translation>Search error: {}</translation>
-    </message>
-    <message>
-      <source>{} Std. {} Min.</source>
-      <translation>{} h {} min</translation>
-    </message>
-    <message>
-      <source>{} Min.</source>
-      <translation>{} min</translation>
     </message>
     <message>
       <source>Lade Serien-Informationen…</source>
@@ -922,10 +1042,6 @@
       <translation>Language</translation>
     </message>
     <message>
-      <source>Live</source>
-      <translation>Live</translation>
-    </message>
-    <message>
       <source>Sortierung:</source>
       <translation>Sort:</translation>
     </message>
@@ -1012,10 +1128,6 @@
     <message>
       <source>Von Anfang</source>
       <translation>From start</translation>
-    </message>
-    <message>
-      <source>Verpasste Sendungen</source>
-      <translation>Missed shows</translation>
     </message>
     <message>
       <source>Wiedergabe / Pause  (Leertaste)</source>
