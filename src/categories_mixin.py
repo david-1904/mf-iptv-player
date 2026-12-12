@@ -413,6 +413,8 @@ class CategoriesMixin:
         self._current_category_index = index
         _, cat_id = self._category_items[index]
         self._close_category_list()
+        # Das Programm liegt ueber der Senderliste — neue Kategorie heisst: Liste zeigen
+        self._hide_channel_detail()
         self._update_category_header()
         asyncio.ensure_future(self._load_items(cat_id))
 

@@ -256,7 +256,6 @@ class PlaybackMixin:
             self.player_controls.show()
             self.main_page.layout().addWidget(self.player_area)
         self.live_epg_bar.hide()
-        self.live_epg_catchup_btn.hide()
         self.player_channel_logo.clear()
         self.player_channel_logo.hide()
         self.player_area.hide()
@@ -387,10 +386,17 @@ class PlaybackMixin:
         self._timeshift_active = False
         self._timeshift_paused_at = 0
         self._timeshift_start_ts = 0.0
+        self._playing_catchup_entry = None
+        self.live_epg_seek_slider.cancel_hold()
         self.player.play(url)
         self.btn_play_pause.setIcon(getattr(self, '_icon_pause', self.btn_play_pause.icon()))
         self._update_seek_controls_visibility()
         self._update_go_live_style()
+        self._update_live_epg_row()
+        # EPG und Info-Overlay zeigen sonst weiter die zuvor nachgeschaute Sendung
+        if self.channel_detail_panel.isVisible() and getattr(self, '_detail_epg_entries', None):
+            self._update_detail_epg(self._detail_epg_entries, full=self._detail_epg_full)
+        self._fill_info_overlay()
 
     def _update_go_live_style(self):
         """Aktualisiert den LIVE-Button Stil (gruen = live, rot = timeshift)"""
@@ -458,7 +464,74 @@ class PlaybackMixin:
         if dur > 0:
             target = self.seek_slider.value() / 1000.0 * dur
             self.player.seek(target, relative=False)
+            self.seek_slider.hold()
         self._seeking = False
+
+    def _seek_hover_text(self, ratio: float):
+        """Hover-Zeit ueber dem Film-Balken: Stelle im Film."""
+        dur = self.player.duration or 0
+        if dur <= 0:
+            return None
+        return self._format_time(ratio * dur)
+
+    @staticmethod
+    def _format_span(seconds: float) -> str:
+        """Zeitspanne lesbar: '40 Sek.', '12 Min.', '1 Std. 5 Min.'"""
+        s = max(0, int(seconds))
+        if s < 60:
+            return _tr("{} Sek.").format(s)
+        h, m = divmod(s // 60, 60)
+        if h:
+            return _tr("{} Std. {} Min.").format(h, m)
+        return _tr("{} Min.").format(m)
+
+    def _live_epg_seek_hover_text(self, ratio: float):
+        """Hover-Zeit ueber der Live-Sendungsleiste: Uhrzeit + wie weit zurueck."""
+        entry = getattr(self, '_live_epg_current_entry', None)
+        if not entry:
+            return None
+        show_duration = entry.stop_timestamp - entry.start_timestamp
+        if show_duration <= 0:
+            return None
+        ts = entry.start_timestamp + ratio * show_duration
+        clock = datetime.fromtimestamp(ts).strftime("%H:%M")
+        back = datetime.now().timestamp() - ts
+        if back < 0:
+            return _tr("{} · noch nicht gesendet").format(clock)
+        if back < 60:
+            return _tr("{} · Live").format(clock)
+        return _tr("{} · vor {}").format(clock, self._format_span(back))
+
+    def _update_live_time_label(self, entry):
+        """Steuerleiste bei Live: 'laeuft seit … · noch …' bzw. '… hinter Live · noch …'."""
+        label = getattr(self, 'live_time_label', None)
+        if label is None:
+            return
+        if (entry is None or self._current_stream_type != "live" or self._pip_mode
+                or entry.stop_timestamp <= entry.start_timestamp):
+            label.hide()
+            return
+        playhead = self._playhead_ts()
+        remaining = _tr("noch {}").format(self._format_span(entry.stop_timestamp - playhead))
+        behind = datetime.now().timestamp() - playhead if self._timeshift_active else 0
+        if behind >= 5:
+            first = '<span style="color:{}; font-weight:600;">{}</span>'.format(
+                theme.LIVE, _tr("{} hinter Live").format(self._format_span(behind)))
+        else:
+            first = _tr("läuft seit {}").format(
+                self._format_span(playhead - entry.start_timestamp))
+        label.setText(f"{first} · {remaining}")
+        label.show()
+
+    def _live_epg_seek_max_ratio(self):
+        """Live-Leiste: bis wohin gespult werden kann (jetzt)."""
+        entry = getattr(self, '_live_epg_current_entry', None)
+        if not entry:
+            return None
+        show_duration = entry.stop_timestamp - entry.start_timestamp
+        if show_duration <= 0:
+            return None
+        return (datetime.now().timestamp() - entry.start_timestamp) / show_duration
 
     def _update_seek_controls_visibility(self):
         """Blendet Seek-Controls je nach Stream-Typ ein/aus"""
@@ -483,6 +556,7 @@ class PlaybackMixin:
         # beim Live-Modus steuert der EPG-Ticker die Sichtbarkeit (zeigt erst wenn Daten da)
         if not is_live or self._pip_mode:
             self.live_epg_bar.hide()
+            self.live_time_label.hide()
 
     def _update_player_controls(self):
         """Aktualisiert die Player-Steuerleiste"""
@@ -787,6 +861,7 @@ class PlaybackMixin:
             dur = self.player.duration or 0
             if stream_pos >= 0 and dur > 0 and stream_pos <= dur:
                 self.player.seek(stream_pos, relative=False)
+                self.live_epg_seek_slider.hold()
             else:
                 # Seek vor Catchup-Start → neuen Catchup starten
                 seek_to = min(target_ts, now_ts - 10)
@@ -795,10 +870,13 @@ class PlaybackMixin:
                 remaining = max(1, int((entry.stop_timestamp - seek_to) / 60))
                 url = self.api.creds.catchup_url(
                     self._current_playing_stream_id, datetime.fromtimestamp(seek_to), remaining)
-                self._timeshift_start_ts = seek_to
                 self._play_stream(url, self._current_stream_title or "", "live",
                                   self._current_playing_stream_id)
+                # Erst NACH _play_stream setzen — das setzt den Timeshift-Zustand zurueck,
+                # sonst haelt der Balken die Wiedergabe fuer live und springt nach vorne.
+                self._timeshift_start_ts = seek_to
                 self._timeshift_active = True
+                self.live_epg_seek_slider.hold()
                 self._update_seek_controls_visibility()
                 self.live_epg_bar.show()
             return
@@ -817,10 +895,13 @@ class PlaybackMixin:
         remaining = max(1, int((entry.stop_timestamp - seek_to) / 60))
         url = self.api.creds.catchup_url(
             self._current_playing_stream_id, datetime.fromtimestamp(seek_to), remaining)
-        self._timeshift_start_ts = seek_to
         self._play_stream(url, self._current_stream_title or "", "live",
                           self._current_playing_stream_id)
+        # Erst NACH _play_stream setzen — das setzt den Timeshift-Zustand zurueck,
+        # sonst haelt der Balken die Wiedergabe fuer live und springt nach vorne.
+        self._timeshift_start_ts = seek_to
         self._timeshift_active = True
+        self.live_epg_seek_slider.hold()
         self._update_seek_controls_visibility()
         self.live_epg_bar.show()
 
@@ -857,8 +938,8 @@ class PlaybackMixin:
             return
         now_ts = self._playhead_ts()
         current_entry, _ = self._playhead_epg()
+        self._update_live_time_label(current_entry)
         has_catchup = self._current_epg_has_catchup
-        self.live_epg_catchup_btn.setVisible(has_catchup)
         if current_entry:
             duration = current_entry.stop_timestamp - current_entry.start_timestamp
             if duration > 0:

@@ -21,6 +21,7 @@ from flow_layout import FlowLayout
 from backdrop_widget import BackdropHero
 from i18n import _tr
 from category_panel import CategoryPanel
+from scrub_bar import ScrubBar
 from channel_row_delegate import ChannelRowDelegate
 from layout_constants import (
     CATEGORY_PANEL_WIDTH, HEADER_BAND_HEIGHT, HEADER_BAND_QSS,
@@ -2518,15 +2519,6 @@ class UiBuilderMixin:
         self.live_epg_von_anfang_btn.hide()
         layout.addWidget(self.live_epg_von_anfang_btn)
 
-        self.live_epg_catchup_btn = QPushButton(" " + _tr("Verpasste Sendungen"))
-        self.live_epg_catchup_btn.setIcon(_pi("catchup.svg", 16))
-        self.live_epg_catchup_btn.setIconSize(_epg_icon_size)
-        self.live_epg_catchup_btn.setFixedHeight(28)
-        self.live_epg_catchup_btn.setStyleSheet(_epg_btn_style)
-        self.live_epg_catchup_btn.clicked.connect(self._show_full_epg)
-        self.live_epg_catchup_btn.hide()
-        layout.addWidget(self.live_epg_catchup_btn)
-
         self.live_epg_epg_btn = QPushButton(" " + _tr("EPG"))
         self.live_epg_epg_btn.setIcon(_pi("clock.svg", 16))
         self.live_epg_epg_btn.setIconSize(_epg_icon_size)
@@ -2541,19 +2533,10 @@ class UiBuilderMixin:
         self.live_epg_start_lbl.setStyleSheet(_time_style)
         layout.addWidget(self.live_epg_start_lbl)
 
-        self.live_epg_seek_slider = ClickSlider(Qt.Horizontal)
+        self.live_epg_seek_slider = ScrubBar(
+            Qt.Horizontal, hover_text=self._live_epg_seek_hover_text,
+            max_ratio=self._live_epg_seek_max_ratio)
         self.live_epg_seek_slider.setRange(0, 1000)
-        self.live_epg_seek_slider.setStyleSheet(theme.qss("""
-            QSlider { background: transparent; }  /* sonst schwarze Player-Palette */
-            QSlider::groove:horizontal {
-                background: #1e1e2e; height: 4px; border-radius: 2px;
-            }
-            QSlider::handle:horizontal {
-                background: @live; width: 12px; height: 12px;
-                margin: -4px 0; border-radius: 6px;
-            }
-            QSlider::sub-page:horizontal { background: @live; border-radius: 2px; }
-        """))
         self.live_epg_seek_slider.sliderPressed.connect(
             lambda: setattr(self, '_live_epg_seeking', True))
         self.live_epg_seek_slider.sliderReleased.connect(self._on_live_epg_seek_released)
@@ -2721,15 +2704,9 @@ class UiBuilderMixin:
 
         # Seek-Slider
         self._seeking = False
-        self.seek_slider = ClickSlider(Qt.Horizontal)
+        self.seek_slider = ScrubBar(Qt.Horizontal, hover_text=self._seek_hover_text)
         self.seek_slider.setRange(0, 1000)
         self.seek_slider.setValue(0)
-        self.seek_slider.setStyleSheet(theme.qss("""
-            QSlider { background: transparent; }  /* sonst schwarze Player-Palette */
-            QSlider::groove:horizontal { background: rgba(255,255,255,15); height: 4px; border-radius: 2px; }
-            QSlider::handle:horizontal { background: @live; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }
-            QSlider::sub-page:horizontal { background: @live; border-radius: 2px; }
-        """))
         self.seek_slider.sliderPressed.connect(self._on_seek_pressed)
         self.seek_slider.sliderReleased.connect(self._on_seek_released)
         layout.addWidget(self.seek_slider, stretch=1)
@@ -2742,6 +2719,16 @@ class UiBuilderMixin:
 
         self.player_info_label = QLabel("")  # Kompatibilitäts-Platzhalter
         layout.addStretch(1)
+
+        # Live: wie lange die Sendung schon laeuft / noch laeuft, Abstand zu Live
+        self.live_time_label = QLabel("")
+        self.live_time_label.setTextFormat(Qt.RichText)
+        self.live_time_label.setStyleSheet(theme.qss(
+            "color: @text-2; font-size: 12px; background: transparent;"))
+        self.live_time_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.live_time_label.hide()
+        layout.addWidget(self.live_time_label)
+        layout.addSpacing(8)
 
         # LIVE-Badge
         self.btn_go_live = QPushButton("LIVE")

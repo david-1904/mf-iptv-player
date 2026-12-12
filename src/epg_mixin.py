@@ -245,16 +245,6 @@ class EpgMixin:
         self.btn_full_epg.setEnabled(False)
         self._current_epg_stream_id = None
 
-    def _show_full_epg(self):
-        """Oeffnet das Programm des aktuellen Senders im Detailpanel."""
-        if self._current_epg_stream_id is None or not self._detail_stream_data:
-            return
-        # Programm lebt in der Kanalspalte, die im Vollbild versteckt ist
-        if self._player_maximized:
-            self._toggle_player_maximized()
-        if not self.channel_detail_panel.isVisible():
-            self._show_channel_detail(self._detail_stream_data)
-
     async def _fetch_full_epg(self, stream_id: int) -> list[EpgEntry]:
         """Komplettes Programm (vergangen + kommend) aus Provider bzw. XMLTV."""
         from m3u_provider import M3uProvider
@@ -458,6 +448,10 @@ class EpgMixin:
         scroll_target = None
         playing_row = None
         last_day = None
+        # Laeuft eine fruehere Stelle dieses Senders → bei der aktuellen Sendung "Live" anbieten
+        behind_live = (self._current_stream_type == "live"
+                       and self._detail_stream_id() == self._current_playing_stream_id
+                       and (playing is not None or self._timeshift_active))
         for entry in entries:
             day = datetime.fromtimestamp(entry.start_timestamp).date()
             if day != last_day:
@@ -467,7 +461,8 @@ class EpgMixin:
             is_playing = (playing is not None and playing.start_timestamp == entry.start_timestamp
                           and playing.title == entry.title)
             row = self._make_programme_row(entry, now, is_current, is_playing, has_catchup,
-                                           catchup_active=playing is not None)
+                                           catchup_active=playing is not None,
+                                           offer_live=is_current and behind_live)
             self.detail_programme_layout.addWidget(row)
             if is_playing:
                 playing_row = row
@@ -485,10 +480,18 @@ class EpgMixin:
             content.layout().activate()
             content.resize(content.width(), content.layout().sizeHint().height())
             y = row.mapTo(content, QPoint(0, 0)).y()
+            row_h = row.height() or row.sizeHint().height()
         except RuntimeError:
             return
-        # Eine Zeile Kontext oberhalb der laufenden Sendung lassen
-        self.detail_scroll.verticalScrollBar().setValue(max(0, y - 90))
+        # Laufende Sendung mittig zeigen; ist sie hoeher als der sichtbare
+        # Bereich (lange Beschreibung), oben mit etwas Luft beginnen
+        view_h = self.detail_scroll.viewport().height()
+        if row_h < view_h - 40:
+            target = y - (view_h - row_h) // 2
+        else:
+            target = y - 20
+        bar = self.detail_scroll.verticalScrollBar()
+        bar.setValue(max(bar.minimum(), min(bar.maximum(), target)))
 
     def _make_day_header(self, ts: float) -> QWidget:
         lbl = QLabel(_day_label(ts).upper())
@@ -500,7 +503,7 @@ class EpgMixin:
 
     def _make_programme_row(self, entry: EpgEntry, now: float, is_current: bool,
                             is_playing: bool, has_catchup: bool,
-                            catchup_active: bool = False) -> QWidget:
+                            catchup_active: bool = False, offer_live: bool = False) -> QWidget:
         is_past = entry.stop_timestamp <= now
         row = _ProgrammeRow()
         row.setObjectName("progRow")
@@ -564,6 +567,19 @@ class EpgMixin:
             QPushButton:hover { background: rgba(255,255,255,30); }
         """
         actions = []
+        if offer_live:
+            live_btn = QPushButton(_tr("Live"))
+            actions.append(live_btn)
+            live_btn.setFixedHeight(28)
+            live_btn.setCursor(Qt.PointingHandCursor)
+            live_btn.setToolTip(_tr("Zurück zu Live"))
+            live_btn.setStyleSheet(theme.qss("""
+                QPushButton { background: @live/25; color: @live; border: 1px solid @live;
+                              border-radius: 14px; padding: 0 12px; font-size: 12px; font-weight: bold; }
+                QPushButton:hover { background: @live/55; color: white; }
+            """))
+            live_btn.clicked.connect(lambda _=False: self._go_live())
+            line.addWidget(live_btn, alignment=Qt.AlignTop)
         if has_catchup and (is_past or is_current):
             play = QPushButton()
             actions.append(play)
