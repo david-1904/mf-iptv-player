@@ -102,6 +102,12 @@ class EpgMixin:
             self._clear_epg_panel()
             self._hide_channel_detail()
 
+    def _refresh_info_overlay(self):
+        """Programm ist (neu) da → sichtbare Einblendung ueber dem Video aktualisieren."""
+        overlay = getattr(self, 'info_overlay', None)
+        if overlay is not None and overlay.isVisible():
+            self._fill_info_overlay()
+
     async def _load_epg(self, stream_id: int):
         """Load EPG data for a stream"""
         if stream_id in self._epg_cache:
@@ -110,6 +116,7 @@ class EpgMixin:
             self._update_detail_epg(epg)
             if self._current_epg_stream_id == stream_id:
                 self._update_live_epg_row()
+                self._refresh_info_overlay()
             return
 
         # Noch nicht gecacht: altes EPG sofort wegräumen bevor await kommt
@@ -129,6 +136,7 @@ class EpgMixin:
             if self._current_epg_stream_id == stream_id:
                 self._update_epg_panel(epg_data)
                 self._update_live_epg_row()
+                self._refresh_info_overlay()
                 detail_id = getattr(self._detail_stream_data, 'stream_id',
                                     getattr(self._detail_stream_data, 'id', None))
                 if self.channel_detail_panel.isVisible() and detail_id == stream_id:

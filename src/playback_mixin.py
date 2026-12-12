@@ -136,18 +136,21 @@ class PlaybackMixin:
 
         # Logo nur bei echtem Senderwechsel oder explizitem neuem Icon zuruecksetzen.
         # Bei Catchup/Timeshift (gleicher stream_id, kein icon) bleibt das Logo erhalten.
+        channel_changed = stream_id is None or stream_id != self._current_playing_stream_id
         if icon:
             self._current_stream_icon = icon
             self.player_channel_logo.clear()
             self.player_channel_logo.hide()
-        elif stream_id is None or stream_id != self._current_playing_stream_id:
+        elif channel_changed:
             self._current_stream_icon = ""
             self.player_channel_logo.clear()
             self.player_channel_logo.hide()
-            # EPG-Einträge für Overlay zurücksetzen damit kein altes EPG erscheint
+        # else: gleicher Sender (Catchup/Seek) → icon + Logo + EPG behalten
+        if channel_changed:
+            # Overlay-Ersatz-EPG gehoert zum alten Sender → weg damit (unabhaengig vom Logo).
+            # _load_epg des neuen Senders laeuft danach und fuellt es wieder.
             self._detail_now_entry = None
             self._detail_next_entry = None
-        # else: gleicher Sender (Catchup/Seek) → icon + Logo + EPG behalten
 
         # EPG-Bar sofort leeren damit kein altes EPG bleibt, wenn neuer Sender kein EPG hat
         self.live_epg_bar.hide()
@@ -719,7 +722,8 @@ class PlaybackMixin:
             self.overlay_channel_name.setText(
                 getattr(self, '_playing_channel_name', None) or self._current_stream_title)
             now, nxt = self._playhead_epg()
-            if now is None:
+            if now is None and self._current_epg_stream_id == self._current_playing_stream_id:
+                # Ersatz nur, wenn er zum laufenden Sender gehoert
                 now, nxt = self._detail_now_entry, self._detail_next_entry
             self.overlay_now_lbl.setText(_tr("LÄUFT") if self._timeshift_active else _tr("JETZT"))
             now_text = now.title if now else ""
