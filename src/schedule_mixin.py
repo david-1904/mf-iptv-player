@@ -36,9 +36,9 @@ class ScheduleMixin:
                         display += f" \u2013 {rec.epg_title}"
                     self.recorder.start(rec.stream_url, display)
                     self._sync_record_buttons(True)
-                    self.status_bar.showMessage(_tr("⏺ Geplante Aufnahme gestartet: {}").format(display))
+                    self._schedule_notice(_tr("⏺ Geplante Aufnahme gestartet: {}").format(display))
                 else:
-                    self.status_bar.showMessage(
+                    self._schedule_notice(
                         _tr("Geplante Aufnahme konnte nicht starten (andere Aufnahme läuft): {}").format(rec.channel_name)
                     )
                     rec.status = "failed"
@@ -47,21 +47,26 @@ class ScheduleMixin:
                 rec.status = "recording"
                 changed = True
 
-            elif rec.status == "recording" and (now >= rec.end_timestamp or not (is_rec := self.recorder.is_recording)):
-                if is_rec:
+            elif rec.status == "recording" and (
+                    now >= rec.end_timestamp or not self.recorder.is_recording):
+                # Vorher per := im "or" ermittelt → bei regulaerem Ende nie gesetzt
+                # (UnboundLocalError: Aufnahme lief endlos, Checker-Schleife tot)
+                if self.recorder.is_recording:
                     self.recorder.stop()
                     self._sync_record_buttons(False)
                     rec.status = "done"
-                    self.status_bar.showMessage(_tr("Geplante Aufnahme beendet: {}").format(rec.channel_name))
+                    self._schedule_notice(_tr("Geplante Aufnahme beendet: {}").format(rec.channel_name))
                 else:
                     rec.status = "failed"
-                    self.status_bar.showMessage(_tr("Geplante Aufnahme abgebrochen: {}").format(rec.channel_name))
+                    self._schedule_notice(_tr("Geplante Aufnahme abgebrochen: {}").format(rec.channel_name))
                 changed = True
 
         if changed:
             self.schedule_manager.save()
             if self.current_mode == "recordings":
                 self._load_recordings()
+            # Im Hintergrund und alles erledigt → App beenden
+            self._background_maybe_quit()
 
     def _open_schedule_dialog(self, channel_name: str, stream_url: str,
                                start_ts: float, end_ts: float, epg_title: str = "",

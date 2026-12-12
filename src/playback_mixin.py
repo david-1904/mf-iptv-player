@@ -220,15 +220,16 @@ class PlaybackMixin:
             )
             self.history_manager.add_or_update(entry)
 
-    def _stop_playback(self):
-        """Stoppt die Wiedergabe und versteckt den Player"""
+    def _stop_playback(self, keep_recording: bool = False):
+        """Stoppt die Wiedergabe und versteckt den Player.
+        keep_recording: laufende Aufnahme nicht beenden (App geht in den Hintergrund)."""
         self._stream_starting = False
         self._stream_start_timer.stop()
         self._reconnect_attempt = 0
         self._reconnect_timer.stop()
         self._buffering_watchdog.stop()
         self._save_current_position()
-        if self.recorder.is_recording:
+        if self.recorder.is_recording and not keep_recording:
             self.recorder.stop()
             self._update_record_button()
         self.player.stop()

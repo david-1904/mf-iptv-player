@@ -37,6 +37,7 @@ from updater import UpdateChecker
 from app_settings import AppSettings
 from schedule_manager import ScheduleManager
 from schedule_mixin import ScheduleMixin
+from background_mixin import BackgroundMixin
 from epg_search_mixin import EpgSearchMixin
 from live_idle_mixin import LiveIdleMixin
 from channel_rows_mixin import ChannelRowsMixin
@@ -65,6 +66,7 @@ class MainWindow(
     ScheduleMixin,
     EpgSearchMixin,
     LiveIdleMixin,
+    BackgroundMixin,
     QMainWindow,
 ):
     def __init__(self):
@@ -338,6 +340,24 @@ class MainWindow(
         return base + self._category_panel_extra_width()
 
     def closeEvent(self, event):
+        # Aufnahme geplant/laufend → fragen, ob die App im Hintergrund weiterlaeuft
+        choice = self._ask_background_on_close()
+        if choice == "background":
+            event.ignore()
+            self._enter_background()
+            return
+        if choice == "cancel":
+            event.ignore()
+            return
+        self._shutdown()
+        super().closeEvent(event)
+        # quitOnLastWindowClosed ist aus (Tray-Betrieb) → selbst beenden
+        QApplication.quit()
+
+    def _shutdown(self):
+        if getattr(self, "_shut_down", False):
+            return
+        self._shut_down = True
         self._save_current_position()
         # Background-Tasks sofort canceln (verhindert bis zu 30s Warten auf asyncio.sleep)
         for task in getattr(self, "_bg_tasks", []):
@@ -347,7 +367,8 @@ class MainWindow(
         self.stream_info_timer.stop()
         self.controls_timer.stop()
         self.player.cleanup()
-        super().closeEvent(event)
+        if self._tray is not None:
+            self._tray.hide()
 
     # ── Auto-Update ──────────────────────────────────────────
 
@@ -440,7 +461,7 @@ class MainWindow(
                 # Windows: Updater-Script läuft, App jetzt beenden
                 status_label.setText(_tr("Update heruntergeladen \u2013 App wird neu gestartet\u2026"))
                 status_label.setStyleSheet(theme.qss("color: @success; font-weight: bold;"))
-                QTimer.singleShot(1500, QApplication.instance().quit)
+                QTimer.singleShot(1500, self._quit_app)
             else:
                 # Linux: git pull, manueller Neustart nötig
                 status_label.setText(_tr("Update erfolgreich! Bitte App neu starten."))

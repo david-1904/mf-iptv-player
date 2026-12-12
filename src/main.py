@@ -10,6 +10,8 @@ from PySide6.QtCore import Qt, QObject, QEvent, QTranslator
 from PySide6.QtGui import QPalette, QColor, QIcon, QFont, QFontDatabase
 import qasync
 import asyncio
+import getpass
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from app_settings import AppSettings
 from main_window import MainWindow
@@ -179,6 +181,38 @@ def setup_dark_theme(app: QApplication):
     """).replace("ARROW_DOWN_PATH", _arrow_down))
 
 
+_INSTANCE_NAME = "mf-iptv-player-" + getpass.getuser()
+
+
+def _wake_running_instance() -> bool:
+    """Laeuft die App schon (evtl. unsichtbar im Tray)? Dann nach vorne holen.
+    Eine zweite Instanz wuerde geplante Aufnahmen doppelt starten."""
+    sock = QLocalSocket()
+    sock.connectToServer(_INSTANCE_NAME)
+    if not sock.waitForConnected(500):
+        return False
+    sock.write(b"show")
+    sock.flush()
+    sock.waitForBytesWritten(500)
+    sock.disconnectFromServer()
+    return True
+
+
+def _listen_for_instances(window) -> QLocalServer:
+    QLocalServer.removeServer(_INSTANCE_NAME)  # Reste nach Absturz entfernen
+    server = QLocalServer(window)
+
+    def on_connection():
+        conn = server.nextPendingConnection()
+        if conn is not None:
+            conn.disconnectFromServer()
+        window._bring_to_front()
+
+    server.newConnection.connect(on_connection)
+    server.listen(_INSTANCE_NAME)
+    return server
+
+
 def main():
     # Bei gebrochenen Skalierungsfaktoren (125%/150%, typisch bei kleinen
     # Laptop-Displays) rundet Qt sonst plattformabhaengig unterschiedlich,
@@ -190,6 +224,10 @@ def main():
     app.setApplicationName("MF IPTV Player")
     app.setOrganizationName("IPTVApp")
     app.setDesktopFileName("iptv-player")
+    if _wake_running_instance():
+        return
+    # Fenster zu heisst nicht unbedingt App zu (Hintergrund-Betrieb fuer Aufnahmen)
+    app.setQuitOnLastWindowClosed(False)
 
     _fonts_dir = os.path.join(_base_path(), "assets", "fonts")
     for _fname in ("FiraSans-Regular.ttf", "FiraSans-Medium.ttf",
@@ -228,6 +266,7 @@ def main():
 
     window = MainWindow()
     window.show()
+    _instance_server = _listen_for_instances(window)  # noqa: F841 (am Leben halten)
 
     with loop:
         loop.run_forever()
