@@ -87,7 +87,8 @@ class XmltvEpg:
         async with aiohttp.ClientSession(timeout=_FETCH_TIMEOUT) as session:
             async with session.get(url) as resp:
                 resp.raise_for_status()
-                total = resp.content_length or 0
+                # Bei komprimierter Antwort nennt Content-Length die gepackte Groesse
+                total = 0 if resp.headers.get("Content-Encoding") else (resp.content_length or 0)
                 done = 0
                 async for chunk in resp.content.iter_chunked(256 * 1024):
                     chunks.append(chunk)

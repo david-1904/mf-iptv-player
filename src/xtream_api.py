@@ -5,6 +5,7 @@ Basiert auf der myboard API-Implementierung
 import asyncio
 import aiohttp
 import base64
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
@@ -170,6 +171,20 @@ def dedupe_epg(entries: list[EpgEntry]) -> list[EpgEntry]:
     return result
 
 
+_LIST_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=60)
+
+
+async def read_with_progress(resp: aiohttp.ClientResponse, progress) -> bytes:
+    """Liest die Antwort stueckweise und meldet progress(geladen, gesamt_oder_0)."""
+    # Bei komprimierter Antwort nennt Content-Length die gepackte Groesse
+    total = 0 if resp.headers.get("Content-Encoding") else (resp.content_length or 0)
+    buf = bytearray()
+    async for chunk in resp.content.iter_chunked(256 * 1024):
+        buf += chunk
+        progress(len(buf), total)
+    return bytes(buf)
+
+
 class XtreamAPI:
     def __init__(self, credentials: XtreamCredentials):
         self.creds = credentials
@@ -183,8 +198,11 @@ class XtreamAPI:
         return params
 
     async def _get(self, action: str, retries: int = 3,
-                   _session: "aiohttp.ClientSession | None" = None, **params) -> dict | list:
-        timeout = aiohttp.ClientTimeout(total=15)
+                   _session: "aiohttp.ClientSession | None" = None,
+                   progress=None, **params) -> dict | list:
+        """progress(geladen_bytes, gesamt_bytes_oder_0): fuer grosse Listen. Dann gilt
+        kein Gesamt-Timeout, abgebrochen wird nur bei haengender Verbindung."""
+        timeout = _LIST_TIMEOUT if progress else aiohttp.ClientTimeout(total=15)
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
         all_params = self._params(action=action, **params)
         for attempt in range(retries):
@@ -197,6 +215,8 @@ class XtreamAPI:
                     async with aiohttp.ClientSession(timeout=timeout) as session:
                         async with session.get(self.creds.base_url, params=all_params, headers=headers) as resp:
                             resp.raise_for_status()
+                            if progress:
+                                return json.loads(await read_with_progress(resp, progress))
                             return await resp.json()
             except (aiohttp.ClientError, asyncio.TimeoutError):
                 if attempt == retries - 1:
@@ -219,12 +239,12 @@ class XtreamAPI:
             for c in (data or []) if isinstance(c, dict)
         ]
 
-    async def get_live_streams(self, category_id: Optional[str] = None) -> list[LiveStream]:
+    async def get_live_streams(self, category_id: Optional[str] = None, progress=None) -> list[LiveStream]:
         """Holt Live-Streams einer Kategorie"""
         params = {}
         if category_id:
             params["category_id"] = category_id
-        data = await self._get("get_live_streams", **params)
+        data = await self._get("get_live_streams", progress=progress, **params)
         return [
             LiveStream(
                 stream_id=s.get("stream_id", 0),
@@ -250,12 +270,12 @@ class XtreamAPI:
             for c in (data or []) if isinstance(c, dict)
         ]
 
-    async def get_vod_streams(self, category_id: Optional[str] = None) -> list[VodStream]:
+    async def get_vod_streams(self, category_id: Optional[str] = None, progress=None) -> list[VodStream]:
         """Holt VOD-Streams einer Kategorie"""
         params = {}
         if category_id:
             params["category_id"] = category_id
-        data = await self._get("get_vod_streams", **params)
+        data = await self._get("get_vod_streams", progress=progress, **params)
         return [
             VodStream(
                 stream_id=s.get("stream_id", 0),
@@ -284,12 +304,12 @@ class XtreamAPI:
             for c in (data or []) if isinstance(c, dict)
         ]
 
-    async def get_series(self, category_id: Optional[str] = None) -> list[Series]:
+    async def get_series(self, category_id: Optional[str] = None, progress=None) -> list[Series]:
         """Holt Serien einer Kategorie"""
         params = {}
         if category_id:
             params["category_id"] = category_id
-        data = await self._get("get_series", **params)
+        data = await self._get("get_series", progress=progress, **params)
         return [
             Series(
                 series_id=s.get("series_id", 0),

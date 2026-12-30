@@ -738,6 +738,62 @@
       <translation>Could not connect after several attempts.</translation>
     </message>
     <message>
+      <source>Kein aktiver Account</source>
+      <translation>No active account</translation>
+    </message>
+    <message>
+      <source>Playlist</source>
+      <translation>Playlist</translation>
+    </message>
+    <message>
+      <source>Programm</source>
+      <translation>Guide</translation>
+    </message>
+    <message>
+      <source>Externes EPG</source>
+      <translation>External EPG</translation>
+    </message>
+    <message>
+      <source>Aktualisiert um {}</source>
+      <translation>Updated at {}</translation>
+    </message>
+    <message>
+      <source>Teilweise aktualisiert</source>
+      <translation>Partially updated</translation>
+    </message>
+    <message>
+      <source>Aktualisierung fehlgeschlagen</source>
+      <translation>Update failed</translation>
+    </message>
+    <message>
+      <source>Aktualisiere… {} %</source>
+      <translation>Updating… {} %</translation>
+    </message>
+    <message>
+      <source>Aktualisieren</source>
+      <translation>Refresh</translation>
+    </message>
+    <message>
+      <source>Keine Daten</source>
+      <translation>No data</translation>
+    </message>
+    <message>
+      <source>Nichts Aktuelles</source>
+      <translation>Outdated</translation>
+    </message>
+    <message>
+      <source>Zeitüberschreitung</source>
+      <translation>Timed out</translation>
+    </message>
+    <message>
+      <source>Serverfehler {}</source>
+      <translation>Server error {}</translation>
+    </message>
+    <message>
+      <source>Keine Verbindung</source>
+      <translation>No connection</translation>
+    </message>
+    <message>
       <source>⏺ Geplante Aufnahme gestartet: {}</source>
       <translation>⏺ Scheduled recording started: {}</translation>
     </message>
@@ -902,10 +958,6 @@
       <translation>Program search</translation>
     </message>
     <message>
-      <source>Aktualisieren</source>
-      <translation>Refresh</translation>
-    </message>
-    <message>
       <source>Einstellungen</source>
       <translation>Settings</translation>
     </message>
@@ -984,10 +1036,6 @@
     <message>
       <source>Anschluss-Status</source>
       <translation>Line status</translation>
-    </message>
-    <message>
-      <source>Kein aktiver Account</source>
-      <translation>No active account</translation>
     </message>
     <message>
       <source>Wiedergabe</source>

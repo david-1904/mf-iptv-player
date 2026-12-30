@@ -511,6 +511,11 @@ class UiBuilderMixin:
         # Spacer
         layout.addStretch()
 
+        # Fortschritt von "Aktualisieren" (nur waehrenddessen und kurz danach sichtbar)
+        from refresh_mixin import RefreshCard
+        self.refresh_card = RefreshCard()
+        layout.addWidget(self.refresh_card)
+
         # Update-Button (initially hidden, shown by _check_for_updates)
         self.btn_update = QPushButton(_tr("Update verfügbar"))
         self.btn_update.setStyleSheet(theme.qss("""
@@ -613,6 +618,12 @@ class UiBuilderMixin:
         self.sidebar_toggle_btn.setToolTip(
             _tr("Seitenleiste ausklappen (Strg+B)") if collapsed
             else _tr("Seitenleiste einklappen (Strg+B)"))
+
+        if getattr(self, "_refresh_running", False):
+            self._render_refresh()  # Prozent statt Text bzw. umgekehrt
+            self._show_refresh_card()
+        elif collapsed:
+            self.refresh_card.hide()
 
         # Property-Selektoren neu auswerten
         for w in [sb, *sb.findChildren(QWidget)]:

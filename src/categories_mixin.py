@@ -212,12 +212,7 @@ class CategoriesMixin:
             # Versteckte Kategorien filtern + leere Namen ausfiltern
             account = self.account_manager.get_selected()
             account_name = account.name if account else ""
-            visible_cats = [
-                cat for cat in categories
-                if cat.category_name.strip()
-                and not self.hidden_categories_manager.is_hidden(account_name, self.current_mode, cat.category_id)
-            ]
-
+            visible_cats = self._visible_categories(categories)
             self._category_items = [(cat.category_name, cat.category_id) for cat in visible_cats]
 
             # Session-Restore: letzte Kategorie wiederfinden
@@ -250,6 +245,16 @@ class CategoriesMixin:
                 self._update_live_idle_panel()
         except Exception as e:
             self._show_loading_error(str(e))
+
+    def _visible_categories(self, categories) -> list:
+        """Ohne ausgeblendete und namenlose Kategorien (aktueller Modus)."""
+        account = self.account_manager.get_selected()
+        account_name = account.name if account else ""
+        return [
+            cat for cat in categories
+            if cat.category_name.strip()
+            and not self.hidden_categories_manager.is_hidden(account_name, self.current_mode, cat.category_id)
+        ]
 
     def _sort_items(self, items):
         """Sortiert VOD/Serien-Items nach aktueller Sortierauswahl"""
@@ -422,6 +427,12 @@ class CategoriesMixin:
         if getattr(self, "_category_counts_api", None) is not self.api:
             return None
         return getattr(self, "_category_counts", {}).get(mode)
+
+    def _set_category_counts(self, api, mode: str, counts: dict[str, int]):
+        if getattr(self, "_category_counts_api", None) is not api:
+            self._category_counts_api = api
+            self._category_counts = {}
+        self._category_counts[mode] = counts
 
     async def _load_category_counts(self, mode: str):
         """Anzahl Eintraege je Kategorie (ein Aufruf ohne Kategorie-Filter)."""

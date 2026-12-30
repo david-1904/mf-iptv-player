@@ -399,30 +399,3 @@ class AccountMixin:
         except Exception:
             self._xmltv_epg = None
             self.statusBar().showMessage(_tr("Externe EPG-URL konnte nicht geladen werden"), 5000)
-
-    def _refresh_current(self):
-        """Aktualisiert die aktuelle Ansicht"""
-        if self.current_mode == "favorites":
-            self._load_favorites()
-            return
-        if self.current_mode == "history":
-            self._load_history()
-            return
-        if self.current_mode == "recordings":
-            self._load_recordings()
-            return
-
-        # EPG-Cache leeren → beim naechsten Kanalklick frisch laden
-        self._epg_cache = {}
-        self._clear_epg_panel()
-        self._initial_epg_loaded = False
-
-        # Cache fuer aktuellen Modus leeren
-        if self.current_mode == "live":
-            self.live_categories = []
-        elif self.current_mode == "vod":
-            self.vod_categories = []
-        else:
-            self.series_categories = []
-
-        asyncio.ensure_future(self._load_categories())

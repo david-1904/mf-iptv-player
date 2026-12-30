@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import urlparse
 
-from xtream_api import Category, LiveStream, VodStream, Series, EpgEntry
+from xtream_api import Category, LiveStream, VodStream, Series, EpgEntry, read_with_progress
 
 # Dateiendungen die als VOD erkannt werden
 _VOD_EXTENSIONS = {".mp4", ".mkv", ".avi", ".mov"}
@@ -64,7 +64,7 @@ class M3uProvider:
         self._live_categories: list[Category] = []
         self._vod_categories: list[Category] = []
 
-    async def load(self):
+    async def load(self, progress=None):
         """M3U-Playlist herunterladen und parsen"""
         # SSL-Verifikation deaktivieren (viele IPTV-Server haben self-signed Certs)
         ssl_ctx = ssl.create_default_context()
@@ -81,7 +81,11 @@ class M3uProvider:
                 ) as session:
                     async with session.get(self._url) as resp:
                         resp.raise_for_status()
-                        text = await resp.text(errors="replace")
+                        if progress:
+                            raw = await read_with_progress(resp, progress)
+                            text = raw.decode(resp.charset or "utf-8", errors="replace")
+                        else:
+                            text = await resp.text(errors="replace")
                 break
             except (aiohttp.ClientError, asyncio.TimeoutError):
                 if attempt == 2:

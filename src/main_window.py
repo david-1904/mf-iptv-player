@@ -32,6 +32,7 @@ from history_mixin import HistoryMixin
 from stream_controls_mixin import StreamControlsMixin
 from account_mixin import AccountMixin
 from pip_mixin import PipMixin
+from refresh_mixin import RefreshMixin
 from channel_context_mixin import ChannelContextMixin
 from updater import UpdateChecker
 from app_settings import AppSettings
@@ -61,6 +62,7 @@ class MainWindow(
     StreamControlsMixin,
     AccountMixin,
     PipMixin,
+    RefreshMixin,
     ChannelRowsMixin,
     ChannelContextMixin,
     ScheduleMixin,
@@ -156,6 +158,7 @@ class MainWindow(
             self.resize(1400, 900)
         self._setup_ui()
         self._init_channel_rows()
+        self._init_refresh()
         self._setup_statusbar()
         self._setup_playback_shortcuts()
         self._setup_navigation_shortcuts()
