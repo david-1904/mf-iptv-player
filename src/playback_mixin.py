@@ -139,12 +139,10 @@ class PlaybackMixin:
         channel_changed = stream_id is None or stream_id != self._current_playing_stream_id
         if icon:
             self._current_stream_icon = icon
-            self.player_channel_logo.clear()
-            self.player_channel_logo.hide()
+            self._clear_channel_logo()
         elif channel_changed:
             self._current_stream_icon = ""
-            self.player_channel_logo.clear()
-            self.player_channel_logo.hide()
+            self._clear_channel_logo()
         # else: gleicher Sender (Catchup/Seek) → icon + Logo + EPG behalten
         if channel_changed:
             # Overlay-Ersatz-EPG gehoert zum alten Sender → weg damit (unabhaengig vom Logo).
@@ -260,8 +258,7 @@ class PlaybackMixin:
             self.player_controls.show()
             self.main_page.layout().addWidget(self.player_area)
         self.live_epg_bar.hide()
-        self.player_channel_logo.clear()
-        self.player_channel_logo.hide()
+        self._clear_channel_logo()
         self.player_area.hide()
         # Kanalliste wieder anzeigen und voll breit
         self.channel_area.show()
@@ -1227,6 +1224,14 @@ class PlaybackMixin:
 
     def _zap_next(self):
         self._zap(1)
+
+    def _clear_channel_logo(self):
+        """Entfernt das Senderlogo aus Header und Overlay. Auch die gemerkte Pixmap
+        muss weg, sonst holt _scale_overlay_logo das alte Logo zurueck."""
+        self.player_channel_logo.clear()
+        self.player_channel_logo.hide()
+        self._overlay_logo_pixmap = None
+        self.overlay_logo.clear()
 
     async def _load_overlay_logo(self, url: str):
         """Laedt das Senderlogo fuer Header, Hover-Overlay und Fullscreen."""
